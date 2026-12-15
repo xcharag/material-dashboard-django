@@ -40,6 +40,7 @@ PostgreSQL:
 - [12 · Despliegue](12-despliegue.md) — cómo se ejecuta y publica cada aplicación.
 - [13 · Glosario Técnico](13-glosario.md) — definiciones de todos los términos técnicos usados.
 - [14 · Seguridad](14-seguridad.md) — autenticación, roles, protecciones de Django y consultas parametrizadas en la app de escritorio.
+- [15 · Patrones de Diseño](15-patrones-diseno.md) — arquitectura en capas y patrones de diseño aplicados en el código.
 
 ## Cómo publicar esta documentación
 

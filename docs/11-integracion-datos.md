@@ -27,18 +27,21 @@ aparece, sin pasos manuales, en las estadísticas de la aplicación web. La clav
 
 ## Lado escritorio: `SessionManager`
 
-`backend/session_manager.py` controla la grabación:
+`backend/application/session_manager.py` controla la grabación:
 
 - **`start(patient_id, patient_name, operator)`** — inserta una fila en
   `pages_eegsession` con `started_at = ahora (UTC)` y guarda el `session_id`
-  devuelto. Marca la sesión como activa.
-- **`add_reading(reading)`** — llamado desde el bucle de *polling* con cada paquete.
-  Añade la lectura a un buffer en memoria, actualiza un contador de emociones
-  (`Counter`) e inserta la fila en `pages_eegreading`. La escritura a BD ocurre en un
-  hilo para no bloquear la UI; si falla, la lectura se pierde sin cortar la sesión.
-- **`stop()`** — calcula la **emoción dominante** (la más frecuente del `Counter`),
-  hace `UPDATE` de `ended_at` y `dominant_emotion`, y guarda además un **respaldo
-  local** en `data/sessions/<fecha>_<paciente>.json`.
+  devuelto. Marca la sesión como activa y arranca su hilo de persistencia.
+- **`add_reading(reading)`** — es la función a la que llega cada cuadro que
+  **notifica** el conector (patrón Observer). Añade la lectura a un buffer en
+  memoria, actualiza un contador de emociones (`Counter`) y la **encola**. Un único
+  hilo trabajador consume la cola e inserta las filas en `pages_eegreading`, para no
+  bloquear la UI ni crear un hilo por lectura; si una escritura falla, esa lectura se
+  pierde sin cortar la sesión. Ver [15 · Patrones de Diseño](15-patrones-diseno.md).
+- **`stop()`** — vacía y detiene el hilo de persistencia, calcula la **emoción
+  dominante** (la más frecuente del `Counter`), hace `UPDATE` de `ended_at` y
+  `dominant_emotion`, y guarda además un **respaldo local** en
+  `data/sessions/<fecha>_<paciente>.json`.
 
 ### Concepto: emoción dominante
 
@@ -49,7 +52,7 @@ emoción de la sesión en la web.
 
 ## Lado escritorio: `db_client`
 
-`backend/db_client.py` habla SQL directo (`psycopg2`) contra las tablas que Django
+`backend/infrastructure/db_client.py` habla SQL directo (`psycopg2`) contra las tablas que Django
 generó. No usa el ORM. Funciones clave:
 
 | Función | SQL |

@@ -42,7 +42,7 @@ del usuario.
 
 ## El protocolo ThinkGear (parsing)
 
-El dispositivo envía **paquetes binarios**. `backend/eeg_connector.py` los decodifica
+El dispositivo envía **paquetes binarios**. `backend/infrastructure/eeg_connector.py` los decodifica
 en un hilo en segundo plano. La estructura de un paquete es:
 
 ```

@@ -110,7 +110,7 @@ Estos valores se guardan en `models/metrics.json` y se muestran en el dashboard 
 
 ## Inferencia en tiempo real
 
-`backend/emotion_predictor.py`:
+`CNNPredictor` (en `backend/domain/predictor.py`):
 
 1. Recibe el vector de 2548 características.
 2. Lo escala con `scaler.pkl`.
@@ -124,10 +124,12 @@ añade "estimado" a la confianza.
 
 ## Heurística de respaldo
 
-Mientras TensorFlow carga (~30 s), se usa `EmotionPredictor.heuristic()`: una regla
-simple basada en la razón entre potencias alpha+beta y delta+theta y los índices
-eSense de atención/meditación. Devuelve la misma estructura pero con
-`probs = [0, 0, 0]`, lo que permite distinguir en el frontend si está activa la CNN
-(probabilidades reales) o la heurística.
+Mientras TensorFlow carga (~30 s), se usa `HeuristicPredictor`: una regla simple
+basada en la razón entre potencias alpha+beta y delta+theta y los índices eSense de
+atención/meditación. Implementa la misma interfaz `Predictor` que la CNN (mismo
+método `predict()` y misma estructura de salida), pero devuelve `probs = [0, 0, 0]`,
+lo que permite distinguir en el frontend si está activa la CNN (probabilidades
+reales) o la heurística. La fábrica `create_predictor()` decide cuál usar. Ver
+[15 · Patrones de Diseño](15-patrones-diseno.md).
 
 Continúa en → [11 · Integración de Datos EEG ↔ Web](11-integracion-datos.md).

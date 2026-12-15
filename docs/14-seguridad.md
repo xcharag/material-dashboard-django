@@ -57,7 +57,7 @@ PostgreSQL con `psycopg2`).
 ## Aplicación de escritorio (sin ORM)
 
 La app de escritorio **no usa el ORM de Django**: habla SQL directo contra
-PostgreSQL con `psycopg2` (`backend/db_client.py`). Esto plantea una pregunta
+PostgreSQL con `psycopg2` (`backend/infrastructure/db_client.py`). Esto plantea una pregunta
 razonable: ¿se pierde la seguridad que ofrece el ORM?
 
 ### ¿Qué seguridad da realmente el ORM?
@@ -95,8 +95,8 @@ Además:
   (creado a partir de `settings.example.json`), no incrustadas en el código
   distribuido.
 - La conexión usa `connect_timeout` y las escrituras corren en un hilo
-  separado: un fallo de red no corta la sesión de captura y cada sesión se
-  respalda localmente como JSON.
+  trabajador separado: un fallo de red no corta la sesión de captura y cada
+  sesión se respalda localmente como JSON.
 
 ### ¿Es mala práctica no usar el ORM aquí?
 
@@ -132,4 +132,4 @@ de mayor escala:
 - No hay limitación de tasa (*rate limiting*) en los endpoints JSON internos;
   están protegidos por sesión pero no contra abuso de un usuario autenticado.
 
-← Volver al [índice](README.md).
+Continúa en → [15 · Patrones de Diseño](15-patrones-diseno.md).

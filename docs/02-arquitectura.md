@@ -73,13 +73,13 @@ Django accede mediante su ORM. Los modelos viven en `apps/pages/models.py` y
 (`pages_patient`, `pages_consultation`, `pages_eegsession`, etc.).
 
 ### Escritorio ↔ Base de datos
-`backend/db_client.py` abre conexiones `psycopg2` y ejecuta `INSERT`/`UPDATE`/`SELECT`
+`backend/infrastructure/db_client.py` abre conexiones `psycopg2` y ejecuta `INSERT`/`UPDATE`/`SELECT`
 directamente sobre las tablas que Django creó. **No** usa el ORM; usa los nombres
 de tabla generados por Django (`pages_eegsession`, `pages_eegreading`,
 `pages_patient`). Esto lo hace un cliente ligero e independiente de Django.
 
 ### Escritorio ↔ Dispositivo Neurosky
-`backend/eeg_connector.py` abre el puerto COM Bluetooth a 57600 baudios y decodifica
+`backend/infrastructure/eeg_connector.py` abre el puerto COM Bluetooth a 57600 baudios y decodifica
 el flujo binario del protocolo ThinkGear en un hilo en segundo plano. Ver
 [08 · Neurosky y el Protocolo ThinkGear](08-neurosky-thinkgear.md).
 
@@ -90,7 +90,7 @@ servidor. Ver [06 · IA de Análisis de Pacientes](06-ia-analisis-pacientes.md).
 
 ### Frontend web (pywebview) ↔ Backend Python
 En la aplicación de escritorio, el HTML/JS llama funciones de Python a través del
-puente `window.pywebview.api.*`. La clase `Api` (`backend/api.py`) expone métodos
+puente `window.pywebview.api.*`. La clase `Api` (`backend/presentation/api.py`) expone métodos
 como `get_realtime_data()`, `connect_device()`, `start_session()` que el JavaScript
 invoca de forma asíncrona.
 

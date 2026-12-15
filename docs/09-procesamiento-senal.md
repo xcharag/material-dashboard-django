@@ -3,7 +3,7 @@
 Antes de que la red neuronal pueda clasificar una emoción, la señal cruda de la
 diadema debe transformarse en un **vector de características** con la forma que el
 modelo espera: exactamente **2548 valores**. De eso se encarga
-`backend/feature_extractor.py`.
+`backend/domain/feature_extractor.py`.
 
 ## ¿Por qué 2548 características?
 
