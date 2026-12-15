@@ -15,6 +15,11 @@ PostgreSQL con `psycopg2`).
   exige sesión activa mediante el decorador `@login_required`.
 - Las sesiones se almacenan en la base de datos (`cached_db`), nunca en el
   cliente; el navegador solo guarda la cookie de sesión.
+- El **cierre de sesión** solo acepta POST con token CSRF, de modo que un enlace o
+  imagen de un sitio externo no puede cerrar la sesión del usuario.
+- **No hay registro público**: la ruta de registro y las páginas de demostración que
+  exponía el paquete de la plantilla (`/accounts/register/`, `/tables/`, `/billing/`,
+  etc.) se retiraron; las cuentas las crea el administrador.
 
 ### Contraseñas
 
@@ -51,8 +56,8 @@ PostgreSQL con `psycopg2`).
   leen de **variables de entorno** (archivo `.env`, cargado con
   `python-dotenv`). El `.env` está fuera del control de versiones; el
   repositorio solo incluye `env.sample` como plantilla.
-- La API REST generada por `apps.dyn_api` usa Django REST Framework con
-  autenticación por **sesión o token** (`rest_framework.authtoken`).
+- Las pruebas automatizadas nunca usan la base real: `manage.py test` corre sobre
+  SQLite en memoria y la suite de Playwright sobre una SQLite temporal.
 
 ## Aplicación de escritorio (sin ORM)
 
@@ -131,5 +136,13 @@ de mayor escala:
   conviene restringirlo al dominio real.
 - No hay limitación de tasa (*rate limiting*) en los endpoints JSON internos;
   están protegidos por sesión pero no contra abuso de un usuario autenticado.
+- La recuperación de nombre de usuario muestra en pantalla los usuarios asociados a
+  un correo, lo que permite saber si un correo tiene cuenta; lo ideal es enviarlos
+  por correo.
+- Las estadísticas EEG solo exigen sesión iniciada: cualquier rol ve los datos EEG de
+  todos los pacientes.
+- `SECRET_KEY` tiene un valor por defecto en el código y faltan los ajustes HTTPS de
+  Django (`SECURE_SSL_REDIRECT`, cookies seguras, HSTS); en producción deben
+  definirse.
 
 Continúa en → [15 · Patrones de Diseño](15-patrones-diseno.md).

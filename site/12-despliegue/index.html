@@ -916,6 +916,56 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#migraciones-al-actualizar" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Migraciones al actualizar
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pruebas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pruebas
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Pruebas">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#pruebas-unitarias-django" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pruebas unitarias (Django)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pruebas-responsive-playwright" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pruebas responsive (Playwright)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1134,7 +1184,8 @@ python<span class="w"> </span>manage.py<span class="w"> </span>createsuperuser
 <span class="c1"># 5. Servidor</span>
 python<span class="w"> </span>manage.py<span class="w"> </span>runserver<span class="w">     </span><span class="c1"># http://127.0.0.1:8000</span>
 </code></pre></div>
-<p>Si no se define <code>DB_ENGINE</code>, Django usa <strong>SQLite</strong> localmente. Para PostgreSQL se
+<p>Si no se define <code>DB_ENGINE</code>, Django usa <strong>SQLite</strong> localmente (o el archivo indicado
+en <code>SQLITE_PATH</code>; esta variable tiene prioridad sobre <code>DB_ENGINE</code>). Para PostgreSQL se
 configuran <code>DB_ENGINE=postgresql</code>, <code>DB_HOST</code>, <code>DB_NAME</code>, <code>DB_USERNAME</code>, <code>DB_PASS</code>,
 <code>DB_PORT</code>.</p>
 <h3 id="variables-de-entorno-principales-env">Variables de entorno principales (<code>.env</code>)<a class="headerlink" href="#variables-de-entorno-principales-env" title="Permanent link">&para;</a></h3>
@@ -1195,6 +1246,30 @@ configuran <code>DB_ENGINE=postgresql</code>, <code>DB_HOST</code>, <code>DB_NAM
 </tr>
 </tbody>
 </table>
+<h3 id="migraciones-al-actualizar">Migraciones al actualizar<a class="headerlink" href="#migraciones-al-actualizar" title="Permanent link">&para;</a></h3>
+<p>Antes de desplegar una versión nueva, <strong>respalda la base de datos</strong> y aplica las
+migraciones (<code>build.sh</code> lo hace automáticamente en Render):</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>manage.py<span class="w"> </span>migrate
+</code></pre></div>
+<p>Migraciones relevantes de diciembre de 2026:</p>
+<table>
+<thead>
+<tr>
+<th>Migración</th>
+<th>Cambio</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pages.0022_delete_product</code></td>
+<td>Elimina la tabla de demostración <code>Product</code> de la plantilla base.</td>
+</tr>
+<tr>
+<td><code>pages.0023_clinic_pricing</code></td>
+<td>Crea <code>ClinicSettings</code> y el campo <code>Professional.price_per_30min</code>.</td>
+</tr>
+</tbody>
+</table>
 <p>Recolección de estáticos antes de desplegar:</p>
 <div class="highlight"><pre><span></span><code>python<span class="w"> </span>manage.py<span class="w"> </span>collectstatic<span class="w"> </span>--no-input
 </code></pre></div>
@@ -1203,6 +1278,29 @@ configuran <code>DB_ENGINE=postgresql</code>, <code>DB_HOST</code>, <code>DB_NAM
 <code>apexcharts.min.js</code>), hay que volver a ejecutar <code>collectstatic</code> para que se sirvan
 en producción.</p>
 </blockquote>
+<h2 id="pruebas">Pruebas<a class="headerlink" href="#pruebas" title="Permanent link">&para;</a></h2>
+<h3 id="pruebas-unitarias-django">Pruebas unitarias (Django)<a class="headerlink" href="#pruebas-unitarias-django" title="Permanent link">&para;</a></h3>
+<p>Cubren el cálculo de tarifas, la disponibilidad y las vistas de agendamiento. El
+comando <code>test</code> <strong>siempre usa SQLite en memoria</strong> (lo fuerza <code>settings.py</code>), por lo
+que nunca crea bases de prueba en el servidor PostgreSQL:</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>manage.py<span class="w"> </span><span class="nb">test</span><span class="w"> </span>apps.finance.tests<span class="w"> </span>apps.pages.tests
+</code></pre></div>
+<h3 id="pruebas-responsive-playwright">Pruebas responsive (Playwright)<a class="headerlink" href="#pruebas-responsive-playwright" title="Permanent link">&para;</a></h3>
+<p>Recorren cada página con los tres roles (administrador, secretaría, psicólogo) en
+teléfono (375 px), tablet (768 px) y escritorio (1440 px). Fallan ante errores HTTP,
+desbordamiento horizontal, errores de JavaScript o si el menú lateral tapa el
+contenido; también prueban el menú móvil, el cierre de sesión y el formulario de
+citas (duración y costo en vivo).</p>
+<div class="highlight"><pre><span></span><code>npm<span class="w"> </span>install
+npx<span class="w"> </span>playwright<span class="w"> </span>install<span class="w"> </span>chromium
+npm<span class="w"> </span>run<span class="w"> </span>test:responsive<span class="w">          </span><span class="c1"># ejecuta la suite</span>
+npm<span class="w"> </span>run<span class="w"> </span>test:responsive:report<span class="w">   </span><span class="c1"># reporte HTML con capturas de cada página</span>
+</code></pre></div>
+<p><code>tests/responsive/start-server.mjs</code> levanta Django contra una base <strong>SQLite
+temporal</strong> en la carpeta temporal del sistema operativo y la llena con
+<code>manage.py seed_demo</code> (usuarios <code>demo_admin</code>, <code>demo_secretary</code> y
+<code>demo_psychologist</code>). <code>seed_demo</code> se niega a ejecutarse sobre cualquier base que no
+sea SQLite.</p>
 <h2 id="aplicacion-de-escritorio-eeg">Aplicación de escritorio (EEG)<a class="headerlink" href="#aplicacion-de-escritorio-eeg" title="Permanent link">&para;</a></h2>
 <h3 id="ejecucion-local">Ejecución local<a class="headerlink" href="#ejecucion-local" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>EEGDesktopApp

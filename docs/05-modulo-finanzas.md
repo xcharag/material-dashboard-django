@@ -70,11 +70,49 @@ Ambos modelos declaran índices para acelerar reportes financieros:
 Esto agiliza consultas como "pagos por método en un rango de fechas" o "ingresos por
 moneda".
 
+## Tarifas y cálculo del costo
+
+El costo de una cita depende de **su duración** y de una **tarifa por cada 30
+minutos**:
+
+```
+costo = tarifa por 30 min × minutos ÷ 30      (redondeado a centavos)
+```
+
+| Duración | Con tarifa de Bs 250 |
+|---|---|
+| 30 min | Bs 250,00 |
+| 45 min | Bs 375,00 |
+| 1 hora | Bs 500,00 |
+| 1 h 15 min | Bs 625,00 |
+
+### ¿De dónde sale la tarifa?
+
+1. **Tarifa propia del profesional** (`Professional.price_per_30min`), si está
+   definida. Se edita en **Profesionales → Editar → Tarifa por 30 min**. Útil, por
+   ejemplo, cuando la consulta psiquiátrica cuesta más que la psicológica.
+2. Si no, la **tarifa de la clínica** (`ClinicSettings.price_per_30min`, por defecto
+   Bs 250), editable por el administrador en **Parámetros → Tarifa de consulta**.
+   Esa pantalla muestra ejemplos con la tarifa actual y la lista de profesionales con
+   tarifa propia.
+
+La lógica vive en `apps/finance/pricing.py` (`rate_for`, `price_for`).
+
 ## Señales (signals)
 
-El archivo `apps/finance/signals.py` contiene lógica automática (por ejemplo,
-rellenar el `expected_amount` a partir del `charge` de la consulta). La migración
-`0002_backfill_expected_amount.py` completó este dato para registros históricos.
+`apps/finance/signals.py` mantiene sincronizada la solicitud de cobro de cada
+consulta:
+
+- **Al crear una consulta** se crea su `PaymentRequest` con el costo calculado.
+- **Si cambia la duración o el profesional**, el monto esperado se **recalcula**,
+  pero **solo mientras no haya pagos registrados**. Una vez recibido un pago, el
+  monto queda fijo para que los comprobantes no cambien.
+- Cambiar la tarifa de la clínica **no altera** las citas ya existentes; se aplica a
+  las nuevas y a las que cambien de duración sin pagos.
+
+Para detectar el cambio, `Consultation` recuerda la duración y el profesional con
+los que se cargó de la base de datos (`pricing_changed()`). La migración
+`0002_backfill_expected_amount.py` completó el monto para registros históricos.
 
 ## Interfaz
 

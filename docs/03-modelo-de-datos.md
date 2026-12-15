@@ -42,6 +42,9 @@ Todos los modelos están definidos con el **ORM de Django** en
    Patient      ──1:N──► PatientAIThread
 
    Patient ──1:N──► EEGSession ──1:N──► EEGReading
+
+   ClinicSettings (fila única) ── tarifa por defecto ──► PaymentRequest
+   Professional.price_per_30min (opcional) ── tarifa propia ──► PaymentRequest
 ```
 
 ## Núcleo clínico
@@ -61,6 +64,7 @@ Representa al usuario clínico. Se enlaza 1:1 con el `User` de Django (autentica
 | `user` | Enlace 1:1 con el usuario de login de Django |
 | `role` | `psychologist`, `psychiatrist` o `secretary` |
 | `specialties` | Relación M:N con `Specialty` |
+| `price_per_30min` | Tarifa propia por cada 30 minutos (opcional; vacía = tarifa de la clínica) |
 | Perfil extendido | `profile_picture`, `biography`, `gender`, `nationality`, `identification_type/number`, `license_number`, `education`, `years_experience`, `languages_spoken`, … |
 
 El rol **`secretary`** existe para personal administrativo con acceso restringido
@@ -73,8 +77,8 @@ El evento central de agenda y atención.
 |---|---|
 | `patient`, `professional` | Participantes (FK) |
 | `consultorio_fk` | Consultorio físico (FK a `Consultorio`) |
-| `date`, `time`, `duration` | Cuándo y por cuánto (minutos, def. 60) |
-| `charge` | Monto a cobrar (Decimal) |
+| `date`, `time`, `duration` | Fecha, hora de inicio y duración en minutos. La duración se calcula a partir de la hora de inicio y de fin elegidas en el formulario (pasos de 15 min, de 15 min a 8 h). |
+| `charge` | Campo histórico, no se usa: el monto real vive en `PaymentRequest` |
 | `status` | `pending`, `attended`, `completed`, `no_show`, `cancelled` |
 
 ### `ConsultationNote` — Nota clínica
@@ -92,6 +96,19 @@ Espacio físico donde se atiende (`name`, `address`, `is_active`).
 ### `Specialty` — Especialidad
 Catálogo de especialidades (`name` único). Relación M:N con `Professional`.
 
+## Configuración de la clínica
+
+### `ClinicSettings` — Configuración y tarifa
+Tabla de **una sola fila** (`pk=1`, se obtiene con `ClinicSettings.load()`).
+
+| Campo | Propósito |
+|---|---|
+| `price_per_30min` | Precio por cada 30 minutos de consulta (por defecto 250.00) |
+| `currency` | Moneda (por defecto `BOB`) |
+
+Se edita en **Parámetros → Tarifa de consulta**. Ver
+[05 · Módulo de Finanzas](05-modulo-finanzas.md#tarifas-y-calculo-del-costo).
+
 ## Disponibilidad y agenda
 
 ### `WeeklyAvailability` — Disponibilidad semanal
@@ -102,8 +119,11 @@ Horario recurrente por día de la semana y profesional (`weekday`, `start_time`,
 Ajuste puntual para una fecha concreta (feriado, jornada especial). Único por
 `(professional, date)`.
 
-Estas dos tablas alimentan el cálculo de horarios libres del calendario
-(`apps/pages/utils/availability.py`).
+Estas dos tablas alimentan el cálculo de horarios libres
+(`apps/pages/utils/availability.py`): `free_ranges()` devuelve los intervalos libres
+del día (horario semanal menos citas activas y excepciones) y `generate_slots()` las
+horas de inicio posibles en una grilla de 15 minutos. Las citas canceladas no
+ocupan horario.
 
 ## Perfil del profesional
 

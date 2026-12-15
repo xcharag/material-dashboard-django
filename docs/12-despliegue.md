@@ -21,7 +21,8 @@ python manage.py createsuperuser
 python manage.py runserver     # http://127.0.0.1:8000
 ```
 
-Si no se define `DB_ENGINE`, Django usa **SQLite** localmente. Para PostgreSQL se
+Si no se define `DB_ENGINE`, Django usa **SQLite** localmente (o el archivo indicado
+en `SQLITE_PATH`; esta variable tiene prioridad sobre `DB_ENGINE`). Para PostgreSQL se
 configuran `DB_ENGINE=postgresql`, `DB_HOST`, `DB_NAME`, `DB_USERNAME`, `DB_PASS`,
 `DB_PORT`.
 
@@ -44,6 +45,22 @@ configuran `DB_ENGINE=postgresql`, `DB_HOST`, `DB_NAME`, `DB_USERNAME`, `DB_PASS
 | **Docker Compose** | Django + Nginx como *reverse proxy* (puerto 5085). |
 | **Render.com** | `render.yaml` + `build.sh` (pip install, collectstatic, migrate). |
 
+### Migraciones al actualizar
+
+Antes de desplegar una versión nueva, **respalda la base de datos** y aplica las
+migraciones (`build.sh` lo hace automáticamente en Render):
+
+```bash
+python manage.py migrate
+```
+
+Migraciones relevantes de diciembre de 2026:
+
+| Migración | Cambio |
+|---|---|
+| `pages.0022_delete_product` | Elimina la tabla de demostración `Product` de la plantilla base. |
+| `pages.0023_clinic_pricing` | Crea `ClinicSettings` y el campo `Professional.price_per_30min`. |
+
 Recolección de estáticos antes de desplegar:
 
 ```bash
@@ -53,6 +70,39 @@ python manage.py collectstatic --no-input
 > **Recordatorio:** tras añadir librerías estáticas nuevas (por ejemplo
 > `apexcharts.min.js`), hay que volver a ejecutar `collectstatic` para que se sirvan
 > en producción.
+
+## Pruebas
+
+### Pruebas unitarias (Django)
+
+Cubren el cálculo de tarifas, la disponibilidad y las vistas de agendamiento. El
+comando `test` **siempre usa SQLite en memoria** (lo fuerza `settings.py`), por lo
+que nunca crea bases de prueba en el servidor PostgreSQL:
+
+```bash
+python manage.py test apps.finance.tests apps.pages.tests
+```
+
+### Pruebas responsive (Playwright)
+
+Recorren cada página con los tres roles (administrador, secretaría, psicólogo) en
+teléfono (375 px), tablet (768 px) y escritorio (1440 px). Fallan ante errores HTTP,
+desbordamiento horizontal, errores de JavaScript o si el menú lateral tapa el
+contenido; también prueban el menú móvil, el cierre de sesión y el formulario de
+citas (duración y costo en vivo).
+
+```bash
+npm install
+npx playwright install chromium
+npm run test:responsive          # ejecuta la suite
+npm run test:responsive:report   # reporte HTML con capturas de cada página
+```
+
+`tests/responsive/start-server.mjs` levanta Django contra una base **SQLite
+temporal** en la carpeta temporal del sistema operativo y la llena con
+`manage.py seed_demo` (usuarios `demo_admin`, `demo_secretary` y
+`demo_psychologist`). `seed_demo` se niega a ejecutarse sobre cualquier base que no
+sea SQLite.
 
 ## Aplicación de escritorio (EEG)
 
