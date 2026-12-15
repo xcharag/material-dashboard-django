@@ -601,6 +601,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tarifas-y-calculo-del-costo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tarifas y cálculo del costo
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Tarifas y cálculo del costo">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#de-donde-sale-la-tarifa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ¿De dónde sale la tarifa?
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#senales-signals" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1178,10 +1206,62 @@ pagos registrados, sin necesidad de actualizarlo manualmente.</p>
 </ul>
 <p>Esto agiliza consultas como "pagos por método en un rango de fechas" o "ingresos por
 moneda".</p>
+<h2 id="tarifas-y-calculo-del-costo">Tarifas y cálculo del costo<a class="headerlink" href="#tarifas-y-calculo-del-costo" title="Permanent link">&para;</a></h2>
+<p>El costo de una cita depende de <strong>su duración</strong> y de una <strong>tarifa por cada 30
+minutos</strong>:</p>
+<div class="highlight"><pre><span></span><code>costo = tarifa por 30 min × minutos ÷ 30      (redondeado a centavos)
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Duración</th>
+<th>Con tarifa de Bs 250</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>30 min</td>
+<td>Bs 250,00</td>
+</tr>
+<tr>
+<td>45 min</td>
+<td>Bs 375,00</td>
+</tr>
+<tr>
+<td>1 hora</td>
+<td>Bs 500,00</td>
+</tr>
+<tr>
+<td>1 h 15 min</td>
+<td>Bs 625,00</td>
+</tr>
+</tbody>
+</table>
+<h3 id="de-donde-sale-la-tarifa">¿De dónde sale la tarifa?<a class="headerlink" href="#de-donde-sale-la-tarifa" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Tarifa propia del profesional</strong> (<code>Professional.price_per_30min</code>), si está
+   definida. Se edita en <strong>Profesionales → Editar → Tarifa por 30 min</strong>. Útil, por
+   ejemplo, cuando la consulta psiquiátrica cuesta más que la psicológica.</li>
+<li>Si no, la <strong>tarifa de la clínica</strong> (<code>ClinicSettings.price_per_30min</code>, por defecto
+   Bs 250), editable por el administrador en <strong>Parámetros → Tarifa de consulta</strong>.
+   Esa pantalla muestra ejemplos con la tarifa actual y la lista de profesionales con
+   tarifa propia.</li>
+</ol>
+<p>La lógica vive en <code>apps/finance/pricing.py</code> (<code>rate_for</code>, <code>price_for</code>).</p>
 <h2 id="senales-signals">Señales (signals)<a class="headerlink" href="#senales-signals" title="Permanent link">&para;</a></h2>
-<p>El archivo <code>apps/finance/signals.py</code> contiene lógica automática (por ejemplo,
-rellenar el <code>expected_amount</code> a partir del <code>charge</code> de la consulta). La migración
-<code>0002_backfill_expected_amount.py</code> completó este dato para registros históricos.</p>
+<p><code>apps/finance/signals.py</code> mantiene sincronizada la solicitud de cobro de cada
+consulta:</p>
+<ul>
+<li><strong>Al crear una consulta</strong> se crea su <code>PaymentRequest</code> con el costo calculado.</li>
+<li><strong>Si cambia la duración o el profesional</strong>, el monto esperado se <strong>recalcula</strong>,
+  pero <strong>solo mientras no haya pagos registrados</strong>. Una vez recibido un pago, el
+  monto queda fijo para que los comprobantes no cambien.</li>
+<li>Cambiar la tarifa de la clínica <strong>no altera</strong> las citas ya existentes; se aplica a
+  las nuevas y a las que cambien de duración sin pagos.</li>
+</ul>
+<p>Para detectar el cambio, <code>Consultation</code> recuerda la duración y el profesional con
+los que se cargó de la base de datos (<code>pricing_changed()</code>). La migración
+<code>0002_backfill_expected_amount.py</code> completó el monto para registros históricos.</p>
 <h2 id="interfaz">Interfaz<a class="headerlink" href="#interfaz" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>/finance/</code> — panel financiero con ApexCharts.</li>

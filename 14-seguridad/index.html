@@ -1135,6 +1135,11 @@ PostgreSQL con <code>psycopg2</code>).</p>
   exige sesión activa mediante el decorador <code>@login_required</code>.</li>
 <li>Las sesiones se almacenan en la base de datos (<code>cached_db</code>), nunca en el
   cliente; el navegador solo guarda la cookie de sesión.</li>
+<li>El <strong>cierre de sesión</strong> solo acepta POST con token CSRF, de modo que un enlace o
+  imagen de un sitio externo no puede cerrar la sesión del usuario.</li>
+<li><strong>No hay registro público</strong>: la ruta de registro y las páginas de demostración que
+  exponía el paquete de la plantilla (<code>/accounts/register/</code>, <code>/tables/</code>, <code>/billing/</code>,
+  etc.) se retiraron; las cuentas las crea el administrador.</li>
 </ul>
 <h3 id="contrasenas">Contraseñas<a class="headerlink" href="#contrasenas" title="Permanent link">&para;</a></h3>
 <ul>
@@ -1195,8 +1200,8 @@ PostgreSQL con <code>psycopg2</code>).</p>
   leen de <strong>variables de entorno</strong> (archivo <code>.env</code>, cargado con
   <code>python-dotenv</code>). El <code>.env</code> está fuera del control de versiones; el
   repositorio solo incluye <code>env.sample</code> como plantilla.</li>
-<li>La API REST generada por <code>apps.dyn_api</code> usa Django REST Framework con
-  autenticación por <strong>sesión o token</strong> (<code>rest_framework.authtoken</code>).</li>
+<li>Las pruebas automatizadas nunca usan la base real: <code>manage.py test</code> corre sobre
+  SQLite en memoria y la suite de Playwright sobre una SQLite temporal.</li>
 </ul>
 <h2 id="aplicacion-de-escritorio-sin-orm">Aplicación de escritorio (sin ORM)<a class="headerlink" href="#aplicacion-de-escritorio-sin-orm" title="Permanent link">&para;</a></h2>
 <p>La app de escritorio <strong>no usa el ORM de Django</strong>: habla SQL directo contra
@@ -1279,6 +1284,14 @@ de mayor escala:</p>
   conviene restringirlo al dominio real.</li>
 <li>No hay limitación de tasa (<em>rate limiting</em>) en los endpoints JSON internos;
   están protegidos por sesión pero no contra abuso de un usuario autenticado.</li>
+<li>La recuperación de nombre de usuario muestra en pantalla los usuarios asociados a
+  un correo, lo que permite saber si un correo tiene cuenta; lo ideal es enviarlos
+  por correo.</li>
+<li>Las estadísticas EEG solo exigen sesión iniciada: cualquier rol ve los datos EEG de
+  todos los pacientes.</li>
+<li><code>SECRET_KEY</code> tiene un valor por defecto en el código y faltan los ajustes HTTPS de
+  Django (<code>SECURE_SSL_REDIRECT</code>, cookies seguras, HSTS); en producción deben
+  definirse.</li>
 </ul>
 <p>Continúa en → <a href="../15-patrones-diseno/">15 · Patrones de Diseño</a>.</p>
 

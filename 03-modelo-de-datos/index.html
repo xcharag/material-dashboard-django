@@ -535,6 +535,34 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#configuracion-de-la-clinica" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuración de la clínica
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Configuración de la clínica">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#clinicsettings-configuracion-y-tarifa" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ClinicSettings — Configuración y tarifa
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#disponibilidad-y-agenda" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1300,6 +1328,9 @@
    Patient      ──1:N──► PatientAIThread
 
    Patient ──1:N──► EEGSession ──1:N──► EEGReading
+
+   ClinicSettings (fila única) ── tarifa por defecto ──► PaymentRequest
+   Professional.price_per_30min (opcional) ── tarifa propia ──► PaymentRequest
 </code></pre></div>
 <h2 id="nucleo-clinico">Núcleo clínico<a class="headerlink" href="#nucleo-clinico" title="Permanent link">&para;</a></h2>
 <h3 id="patient-paciente"><code>Patient</code> — Paciente<a class="headerlink" href="#patient-paciente" title="Permanent link">&para;</a></h3>
@@ -1330,6 +1361,10 @@ un <code>color</code> hex para el calendario.</p>
 <td>Relación M:N con <code>Specialty</code></td>
 </tr>
 <tr>
+<td><code>price_per_30min</code></td>
+<td>Tarifa propia por cada 30 minutos (opcional; vacía = tarifa de la clínica)</td>
+</tr>
+<tr>
 <td>Perfil extendido</td>
 <td><code>profile_picture</code>, <code>biography</code>, <code>gender</code>, <code>nationality</code>, <code>identification_type/number</code>, <code>license_number</code>, <code>education</code>, <code>years_experience</code>, <code>languages_spoken</code>, …</td>
 </tr>
@@ -1357,11 +1392,11 @@ un <code>color</code> hex para el calendario.</p>
 </tr>
 <tr>
 <td><code>date</code>, <code>time</code>, <code>duration</code></td>
-<td>Cuándo y por cuánto (minutos, def. 60)</td>
+<td>Fecha, hora de inicio y duración en minutos. La duración se calcula a partir de la hora de inicio y de fin elegidas en el formulario (pasos de 15 min, de 15 min a 8 h).</td>
 </tr>
 <tr>
 <td><code>charge</code></td>
-<td>Monto a cobrar (Decimal)</td>
+<td>Campo histórico, no se usa: el monto real vive en <code>PaymentRequest</code></td>
 </tr>
 <tr>
 <td><code>status</code></td>
@@ -1380,6 +1415,29 @@ vez subido a la Files API de OpenAI, para que la IA pueda leerlo (ver doc 06).</
 <p>Espacio físico donde se atiende (<code>name</code>, <code>address</code>, <code>is_active</code>).</p>
 <h3 id="specialty-especialidad"><code>Specialty</code> — Especialidad<a class="headerlink" href="#specialty-especialidad" title="Permanent link">&para;</a></h3>
 <p>Catálogo de especialidades (<code>name</code> único). Relación M:N con <code>Professional</code>.</p>
+<h2 id="configuracion-de-la-clinica">Configuración de la clínica<a class="headerlink" href="#configuracion-de-la-clinica" title="Permanent link">&para;</a></h2>
+<h3 id="clinicsettings-configuracion-y-tarifa"><code>ClinicSettings</code> — Configuración y tarifa<a class="headerlink" href="#clinicsettings-configuracion-y-tarifa" title="Permanent link">&para;</a></h3>
+<p>Tabla de <strong>una sola fila</strong> (<code>pk=1</code>, se obtiene con <code>ClinicSettings.load()</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Propósito</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>price_per_30min</code></td>
+<td>Precio por cada 30 minutos de consulta (por defecto 250.00)</td>
+</tr>
+<tr>
+<td><code>currency</code></td>
+<td>Moneda (por defecto <code>BOB</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Se edita en <strong>Parámetros → Tarifa de consulta</strong>. Ver
+<a href="../05-modulo-finanzas/#tarifas-y-calculo-del-costo">05 · Módulo de Finanzas</a>.</p>
 <h2 id="disponibilidad-y-agenda">Disponibilidad y agenda<a class="headerlink" href="#disponibilidad-y-agenda" title="Permanent link">&para;</a></h2>
 <h3 id="weeklyavailability-disponibilidad-semanal"><code>WeeklyAvailability</code> — Disponibilidad semanal<a class="headerlink" href="#weeklyavailability-disponibilidad-semanal" title="Permanent link">&para;</a></h3>
 <p>Horario recurrente por día de la semana y profesional (<code>weekday</code>, <code>start_time</code>,
@@ -1387,8 +1445,11 @@ vez subido a la Files API de OpenAI, para que la IA pueda leerlo (ver doc 06).</
 <h3 id="availabilityexception-excepcion-de-disponibilidad"><code>AvailabilityException</code> — Excepción de disponibilidad<a class="headerlink" href="#availabilityexception-excepcion-de-disponibilidad" title="Permanent link">&para;</a></h3>
 <p>Ajuste puntual para una fecha concreta (feriado, jornada especial). Único por
 <code>(professional, date)</code>.</p>
-<p>Estas dos tablas alimentan el cálculo de horarios libres del calendario
-(<code>apps/pages/utils/availability.py</code>).</p>
+<p>Estas dos tablas alimentan el cálculo de horarios libres
+(<code>apps/pages/utils/availability.py</code>): <code>free_ranges()</code> devuelve los intervalos libres
+del día (horario semanal menos citas activas y excepciones) y <code>generate_slots()</code> las
+horas de inicio posibles en una grilla de 15 minutos. Las citas canceladas no
+ocupan horario.</p>
 <h2 id="perfil-del-profesional">Perfil del profesional<a class="headerlink" href="#perfil-del-profesional" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>ProfessionalContact</code> — contactos (website, teléfono, correo, redes).</li>

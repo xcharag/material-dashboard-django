@@ -573,6 +573,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#agendamiento-de-citas" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Agendamiento de citas
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#frontend" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1085,40 +1096,30 @@ global vive en <code>config/</code> (<code>settings.py</code>, <code>urls.py</co
 <tbody>
 <tr>
 <td><code>apps.pages</code></td>
-<td>Núcleo: pacientes, profesionales, consultas, notas, adjuntos, calendario, sesiones, reportes de IA, autenticación y estadísticas EEG.</td>
+<td>Núcleo: pacientes, profesionales, consultas, notas, adjuntos, calendario, sesiones, tarifas, reportes de IA, autenticación y estadísticas EEG.</td>
 </tr>
 <tr>
 <td><code>apps.finance</code></td>
-<td>Solicitudes de cobro y pagos.</td>
-</tr>
-<tr>
-<td><code>apps.charts</code></td>
-<td>Visualización con ApexCharts (sin modelos propios).</td>
-</tr>
-<tr>
-<td><code>apps.dyn_dt</code></td>
-<td><em>Dynamic DataTables</em>: tablas con filtros y paginación generadas dinámicamente.</td>
-</tr>
-<tr>
-<td><code>apps.dyn_api</code></td>
-<td>Generación dinámica de una API REST.</td>
+<td>Solicitudes de cobro, pagos y cálculo del costo de cada cita (<code>pricing.py</code>).</td>
 </tr>
 <tr>
 <td><code>admin_material</code></td>
-<td>Tema Material para el panel de administración.</td>
+<td>Paquete del tema Material Dashboard: aporta los archivos estáticos (CSS/JS), etiquetas de plantilla y el tema del panel de administración. <strong>Sus rutas de demostración no se incluyen.</strong></td>
 </tr>
 </tbody>
 </table>
+<blockquote>
+<p>Las apps de demostración heredadas de la plantilla base (<code>charts</code>, <code>dyn_dt</code>,
+<code>dyn_api</code>, el modelo <code>Product</code> y la herramienta <code>cli/</code>) se eliminaron en
+diciembre de 2026 junto con las páginas de ejemplo y el registro público de
+usuarios.</p>
+</blockquote>
 <h2 id="enrutamiento-urls">Enrutamiento (URLs)<a class="headerlink" href="#enrutamiento-urls" title="Permanent link">&para;</a></h2>
 <p>El enrutador raíz <code>config/urls.py</code> incluye las URLs de cada app:</p>
 <div class="highlight"><pre><span></span><code><span class="n">urlpatterns</span> <span class="o">=</span> <span class="p">[</span>
     <span class="n">path</span><span class="p">(</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">include</span><span class="p">(</span><span class="s1">&#39;apps.pages.urls&#39;</span><span class="p">)),</span>
-    <span class="n">path</span><span class="p">(</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">include</span><span class="p">(</span><span class="s1">&#39;apps.dyn_dt.urls&#39;</span><span class="p">)),</span>
-    <span class="n">path</span><span class="p">(</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">include</span><span class="p">(</span><span class="s1">&#39;apps.dyn_api.urls&#39;</span><span class="p">)),</span>
-    <span class="n">path</span><span class="p">(</span><span class="s1">&#39;charts/&#39;</span><span class="p">,</span> <span class="n">include</span><span class="p">(</span><span class="s1">&#39;apps.charts.urls&#39;</span><span class="p">)),</span>
     <span class="n">path</span><span class="p">(</span><span class="s1">&#39;finance/&#39;</span><span class="p">,</span> <span class="n">include</span><span class="p">(</span><span class="s1">&#39;apps.finance.urls&#39;</span><span class="p">)),</span>
     <span class="n">path</span><span class="p">(</span><span class="s1">&#39;admin/&#39;</span><span class="p">,</span> <span class="n">admin</span><span class="o">.</span><span class="n">site</span><span class="o">.</span><span class="n">urls</span><span class="p">),</span>
-    <span class="n">path</span><span class="p">(</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="n">include</span><span class="p">(</span><span class="s1">&#39;admin_material.urls&#39;</span><span class="p">)),</span>
 <span class="p">]</span>
 </code></pre></div>
 <h3 id="rutas-principales-appspagesurlspy">Rutas principales (<code>apps/pages/urls.py</code>)<a class="headerlink" href="#rutas-principales-appspagesurlspy" title="Permanent link">&para;</a></h3>
@@ -1140,6 +1141,11 @@ global vive en <code>config/</code> (<code>settings.py</code>, <code>urls.py</co
 <td><code>/accounts/login/</code></td>
 <td><code>CustomLoginView</code></td>
 <td>Inicio de sesión.</td>
+</tr>
+<tr>
+<td><code>/accounts/logout/</code></td>
+<td><code>LogoutView</code></td>
+<td>Cierre de sesión (<strong>solo POST</strong>, con token CSRF).</td>
 </tr>
 <tr>
 <td><code>/accounts/password-reset/</code></td>
@@ -1164,7 +1170,12 @@ global vive en <code>config/</code> (<code>settings.py</code>, <code>urls.py</co
 <tr>
 <td><code>/parameters/</code></td>
 <td><code>parameters</code></td>
-<td>Catálogos (especialidades).</td>
+<td>Tarifa de consulta y catálogo de especialidades.</td>
+</tr>
+<tr>
+<td><code>/parameters/pricing/</code></td>
+<td><code>update_pricing</code></td>
+<td>Guarda la tarifa por 30 minutos de la clínica (POST, solo administrador).</td>
 </tr>
 <tr>
 <td><code>/consult/</code></td>
@@ -1249,7 +1260,7 @@ global vive en <code>config/</code> (<code>settings.py</code>, <code>urls.py</co
 <tbody>
 <tr>
 <td><code>/api/available-slots/</code></td>
-<td>Horarios libres para agendar.</td>
+<td>Horarios libres para agendar. Parámetros: <code>date</code>, <code>duration</code>, <code>step</code> (minutos), <code>professional_id</code> (administración) y <code>exclude</code> (cita que se está editando). Devuelve <code>slots</code>, <code>free_ranges</code>, <code>rate</code> (tarifa por 30 min del profesional), <code>currency</code>, <code>step</code>, <code>min_duration</code> y <code>max_duration</code>.</td>
 </tr>
 <tr>
 <td><code>/api/calendar/events/</code></td>
@@ -1261,7 +1272,7 @@ global vive en <code>config/</code> (<code>settings.py</code>, <code>urls.py</co
 </tr>
 <tr>
 <td><code>/consult/edit/&lt;id&gt;/</code>, <code>/cancel/&lt;id&gt;/</code>, <code>/delete/&lt;id&gt;/</code></td>
-<td>Operaciones sobre consultas.</td>
+<td>Operaciones sobre consultas. La edición recibe <code>time</code> y <code>end_time</code>.</td>
 </tr>
 <tr>
 <td><code>/patient/&lt;id&gt;/color/</code></td>
@@ -1278,16 +1289,39 @@ global vive en <code>config/</code> (<code>settings.py</code>, <code>urls.py</co
   módulo de IA</strong> (verificación <code>_is_secretary()</code> en las vistas).</li>
 <li>Todas las vistas sensibles usan el decorador <code>@login_required</code>. Las vistas de IA
   validan además que el profesional autenticado sea el dueño del thread.</li>
+<li>No existe registro público: las cuentas las crea el administrador desde
+  <strong>Profesionales</strong>. El cierre de sesión se hace por POST desde el menú lateral o el
+  menú de usuario.</li>
 </ul>
+<h2 id="agendamiento-de-citas">Agendamiento de citas<a class="headerlink" href="#agendamiento-de-citas" title="Permanent link">&para;</a></h2>
+<p>Los formularios de <strong>Nueva cita</strong> y <strong>Editar cita</strong> (página Citas y panel lateral del
+Calendario) piden <strong>hora de inicio</strong> y <strong>hora de fin</strong> en pasos de 15 minutos:</p>
+<ol>
+<li>Al elegir fecha (y profesional, si es administración), <code>appointment-time.js</code>
+   consulta <code>/api/available-slots/</code> y llena las horas de inicio disponibles.</li>
+<li>La lista de <strong>hora de fin</strong> solo ofrece horas hasta el final del bloque libre que
+   contiene la hora de inicio (máximo 8 horas).</li>
+<li>Un recuadro muestra en vivo la <strong>duración y el costo</strong> (tarifa × minutos ÷ 30).</li>
+<li>En el calendario, arrastrar sobre un rango de horas abre el formulario con inicio y
+   fin ya completados.</li>
+</ol>
+<p>El servidor recalcula la duración (<code>_appointment_minutes</code>), valida que sea múltiplo de
+15 y esté entre 15 minutos y 8 horas, y rechaza la cita si se superpone con otra cita
+activa del mismo profesional o del mismo consultorio (<code>_schedule_conflict</code>).</p>
 <h2 id="frontend">Frontend<a class="headerlink" href="#frontend" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Material Dashboard 5</strong> (Bootstrap 5) como base visual.</li>
 <li>Plantillas en <code>templates/</code> (layouts base + páginas). Los bloques
   <code>{% block extrastyle %}</code> y <code>{% block extra_js %}</code> permiten CSS/JS por página.</li>
 <li><strong>ApexCharts</strong> para los gráficos (estadísticas EEG, finanzas).</li>
-<li>JS/CSS personalizados en <code>static/</code> (por ejemplo utilidades de combos, loaders,
-  toasts). La librería <code>apexcharts.min.js</code> vive en
-  <code>static/assets/js/plugins/</code>.</li>
+<li>Capa de estilos global en <code>static/css/app.css</code> (tokens de diseño, menú lateral,
+  barra superior y ajustes móviles) y <code>static/js/app.js</code> (menú lateral tipo cajón en
+  pantallas &lt; 1200 px, tablas con desplazamiento horizontal).</li>
+<li><code>static/js/appointment-time.js</code>: selectores de hora de inicio/fin con costo en vivo.</li>
+<li>Otros JS/CSS propios: combos (<code>custom-combo.js</code>), barra de carga y <em>toasts</em>.
+  La librería <code>apexcharts.min.js</code> vive en <code>static/assets/js/plugins/</code>.</li>
+<li><code>templates/includes/head.html</code> y <code>scripts.html</code> reemplazan a los del paquete
+  <code>admin_material</code>; las páginas de acceso usan <code>layouts/auth_card.html</code>.</li>
 <li>Idioma español; zona horaria <code>America/La_Paz</code>.</li>
 </ul>
 <h2 id="comandos-habituales">Comandos habituales<a class="headerlink" href="#comandos-habituales" title="Permanent link">&para;</a></h2>
@@ -1296,6 +1330,8 @@ python<span class="w"> </span>manage.py<span class="w"> </span>migrate<span clas
 python<span class="w"> </span>manage.py<span class="w"> </span>makemigrations<span class="w">     </span><span class="c1"># generar migraciones al cambiar modelos</span>
 python<span class="w"> </span>manage.py<span class="w"> </span>collectstatic<span class="w">      </span><span class="c1"># recolectar estáticos (producción)</span>
 python<span class="w"> </span>manage.py<span class="w"> </span>createsuperuser<span class="w">    </span><span class="c1"># crear administrador</span>
+python<span class="w"> </span>manage.py<span class="w"> </span><span class="nb">test</span><span class="w"> </span>apps.finance.tests<span class="w"> </span>apps.pages.tests<span class="w">   </span><span class="c1"># pruebas unitarias</span>
+python<span class="w"> </span>manage.py<span class="w"> </span>seed_demo<span class="w">          </span><span class="c1"># datos de demostración (solo SQLite)</span>
 </code></pre></div>
 <p>Continúa en → <a href="../05-modulo-finanzas/">05 · Módulo de Finanzas</a>.</p>
 
