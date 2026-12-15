@@ -174,3 +174,7 @@ img, svg, video, canvas { max-width: 100%; }
   .toast-container, #toastContainer { left: 0; right: 0; padding: 0.5rem !important; }
   #toastContainer .toast { width: 100%; }
 }
+
+/* "Desarrollado por XCHAR" footer */
+.app-footer { border-top: 1px solid rgba(0, 0, 0, 0.06); margin-top: 1.5rem; }
+.app-footer a:hover { text-decoration: underline; }
