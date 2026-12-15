@@ -1,6 +1,8 @@
 # Sistema de Gestión Clínica — Tesis Web App
 
-Aplicación web para la gestión de consultas clínicas, pacientes, profesionales y reportes con asistente IA. Construida con Django 4.2, Bootstrap 5 (Material Dashboard) y la API de OpenAI.
+Aplicación web para la gestión de consultas clínicas, pacientes, profesionales, cobros con tarifa configurable y reportes con asistente IA. Construida con Django 4.2, Bootstrap 5 (Material Dashboard) y la API de OpenAI.
+
+📖 Documentación técnica completa: **https://xcharag.github.io/material-dashboard-django/**
 
 ---
 
@@ -14,6 +16,7 @@ Aplicación web para la gestión de consultas clínicas, pacientes, profesionale
 - [Comandos útiles](#comandos-útiles)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Módulos y rutas](#módulos-y-rutas)
+- [Citas y tarifas](#citas-y-tarifas)
 - [Funcionalidad IA](#funcionalidad-ia)
 - [Pruebas responsive](#pruebas-responsive)
 - [Notas de despliegue](#notas-de-despliegue)
@@ -183,7 +186,22 @@ python manage.py check
 
 # Verificar migraciones sin aplicar
 python manage.py migrate --check
+
+# Pruebas unitarias (tarifas, disponibilidad, agendamiento) — siempre sobre SQLite en memoria
+python manage.py test apps.finance.tests apps.pages.tests
 ```
+
+### Datos de demostración
+
+```bash
+# Llena una base SQLite vacía con pacientes, citas, pagos y sesiones EEG de ejemplo.
+# Se niega a ejecutarse sobre PostgreSQL.
+SQLITE_PATH=/tmp/demo.sqlite3 python manage.py migrate
+SQLITE_PATH=/tmp/demo.sqlite3 python manage.py seed_demo
+```
+
+Usuarios creados (contraseña `demo-pass-123`): `demo_admin`, `demo_secretary`, `demo_psychologist`.
+Son solo para pruebas locales; **nunca** los uses en producción.
 
 ---
 
@@ -192,7 +210,9 @@ python manage.py migrate --check
 ```
 ├── apps/
 │   ├── pages/          # Módulo principal — pacientes, profesionales, citas, sesiones, IA
-│   └── finance/        # Módulo de finanzas
+│   │   └── utils/availability.py   # Horarios libres (grilla de 15 min)
+│   └── finance/        # Cobros y pagos
+│       └── pricing.py              # Cálculo del costo por duración
 ├── config/
 │   ├── settings.py     # Configuración Django
 │   ├── urls.py         # URLs raíz
@@ -203,12 +223,14 @@ python manage.py migrate --check
 │   │   └── custom-combo.css    # Widget combobox personalizado
 │   └── js/
 │       ├── app.js              # Menú lateral móvil, etiquetas flotantes, tablas con scroll
+│       ├── appointment-time.js # Hora de inicio/fin de la cita con costo en vivo
 │       └── custom-combo.js     # Lógica del combobox
 ├── templates/
 │   ├── layouts/        # base.html, base_auth_layout.html, auth_card.html
 │   ├── pages/          # Vistas del sistema clínico
 │   └── includes/       # head, scripts, sidebar, navegación, toasts
 ├── tests/responsive/   # Pruebas responsive con Playwright
+├── docs/               # Documentación técnica (MkDocs → GitHub Pages)
 ├── media/              # Archivos subidos (adjuntos de consultas, fotos de perfil)
 ├── manage.py
 ├── requirements.txt
@@ -223,19 +245,37 @@ python manage.py migrate --check
 |-----|-------------|
 | `/` | Dashboard principal |
 | `/accounts/login/` | Inicio de sesión |
+| `/accounts/logout/` | Cierre de sesión (solo POST) |
+| `/accounts/password-reset/` | Recuperación de contraseña por correo |
 | `/patients/` | Gestión de pacientes |
-| `/professionals/` | Gestión de profesionales |
-| `/parameters/` | Catálogo de especialidades y parámetros |
-| `/consult/` | Gestión de citas (crear, cancelar, filtrar) |
+| `/patients/<id>/history-manager/` | Notas y adjuntos de las sesiones atendidas |
+| `/professionals/` | Gestión de profesionales (incluye tarifa propia por 30 min) |
+| `/parameters/` | Tarifa de consulta de la clínica y catálogo de especialidades |
+| `/consult/` | Gestión de citas (crear, editar, cancelar, filtrar) |
 | `/start-session/<id>/` | Workspace de sesión clínica (notas + adjuntos) |
 | `/mis-pacientes/` | Vista de pacientes asignados al profesional |
 | `/mis-pacientes/<id>/` | Historial clínico de un paciente |
 | `/config/consultorios/` | Configuración de consultorios |
-| `/config/consultorios/calendario/` | Calendario de consultorios |
+| `/config/consultorios/calendario/` | Calendario de citas por consultorio |
 | `/report/sessions/` | Reporte IA — resumen clínico y chat |
 | `/report/sessions/pdf/` | Descarga del reporte en PDF |
-| `/profile/` | Perfil del usuario (5 pestañas) |
+| `/report/eeg/` | Estadísticas EEG y descarga de la app de escritorio |
+| `/finance/` | Resumen financiero, cobros (`/finance/requests/`) y pagos (`/finance/payments/`) |
+| `/profile/` | Perfil del usuario (información, horario, contactos, galería, seguridad) |
 | `/admin/` | Panel de administración Django |
+
+No hay registro público: las cuentas las crea el administrador desde **Profesionales**.
+
+---
+
+## Citas y tarifas
+
+- **Duración libre:** al agendar o editar una cita se elige **hora de inicio** y **hora de fin** en pasos de 15 minutos (de 15 min a 8 horas). Solo se ofrecen horarios libres del profesional; en el calendario, arrastrar sobre un rango completa ambas horas.
+- **Costo automático:** `costo = tarifa por 30 min × minutos ÷ 30`. Ejemplo con Bs 250: 45 min = Bs 375, 1 h 15 min = Bs 625. El formulario muestra la duración y el costo en vivo.
+- **Tarifa de la clínica:** se configura en **Parámetros → Tarifa de consulta** (por defecto Bs 250 por 30 min).
+- **Tarifa por profesional (opcional):** en **Profesionales → Editar → Tarifa por 30 min**; vacía = usa la de la clínica.
+- **Recálculo:** si cambia la duración o el profesional de una cita, su cobro se recalcula mientras no tenga pagos; con pagos registrados, el monto queda fijo. Cambiar la tarifa no modifica citas existentes.
+- **Validación:** el servidor rechaza citas que se superpongan con otra cita activa del mismo profesional o consultorio. Las citas canceladas liberan su horario.
 
 ---
 
@@ -310,6 +350,16 @@ RENDER_EXTERNAL_HOSTNAME=tu-app.onrender.com
 
 El archivo `render.yaml` contiene la configuración lista para desplegar en [Render](https://render.com). Conecta el repositorio y configura las variables de entorno en el dashboard de Render.
 
+### Actualizar una instalación existente
+
+Respalda la base de datos y aplica las migraciones (en Render, `build.sh` las ejecuta en cada despliegue):
+
+```bash
+python manage.py migrate
+```
+
+Las migraciones `pages.0022_delete_product` (elimina la tabla de demostración `Product`) y `pages.0023_clinic_pricing` (tarifa de la clínica y tarifa por profesional) son de diciembre de 2026.
+
 ### Colectar estáticos antes de desplegar
 
 ```bash
@@ -330,3 +380,4 @@ python manage.py collectstatic --no-input
 | PDF | xhtml2pdf |
 | Íconos | Material Symbols Rounded |
 | Servidor | Gunicorn + WhiteNoise |
+| Pruebas | Django TestCase + Playwright |
