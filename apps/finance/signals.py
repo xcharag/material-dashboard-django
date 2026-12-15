@@ -1,25 +1,29 @@
-from decimal import Decimal, ROUND_HALF_UP
 from django.db.models.signals import post_save
 from django.dispatch import receiver
+
 from apps.pages.models import Consultation
+
 from .models import PaymentRequest
+from .pricing import price_consultation
 
 
 @receiver(post_save, sender=Consultation)
-def create_payment_request_on_consultation(sender, instance: Consultation, created, **kwargs):
-    # Price suggestion: 250 BOB per 30 minutes
-    blocks = (Decimal(instance.duration) / Decimal(30)) if instance.duration else Decimal(0)
-    suggested = (Decimal('250.00') * blocks).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
-    pr, pr_created = PaymentRequest.objects.get_or_create(
-        consultation=instance,
-        defaults={
-            'expected_amount': suggested,
-            'currency': 'BOB',
-        }
-    )
-    # If it existed without expected amount, update once
-    if not pr_created and (pr.expected_amount is None):
-        pr.expected_amount = suggested
-        if not pr.currency:
-            pr.currency = 'BOB'
-        pr.save(update_fields=['expected_amount', 'currency'])
+def sync_payment_request(sender, instance: Consultation, created, **kwargs):
+    """Every consultation has a PaymentRequest priced from its length and rate.
+
+    The expected amount is recalculated when the length or the professional
+    changes, but only while no payment has been registered: once money was
+    received, the amount stays fixed so receipts do not change afterwards.
+    """
+    pr = PaymentRequest.objects.filter(consultation=instance).first()
+    if pr is None:
+        amount, currency = price_consultation(instance)
+        PaymentRequest.objects.create(consultation=instance, expected_amount=amount, currency=currency)
+    else:
+        needs_price = pr.expected_amount is None or (instance.pricing_changed() and not pr.payments.exists())
+        if needs_price:
+            amount, currency = price_consultation(instance)
+            pr.expected_amount = amount
+            pr.currency = pr.currency or currency
+            pr.save(update_fields=['expected_amount', 'currency', 'updated_at'])
+    instance._loaded_pricing = (instance.duration, instance.professional_id)

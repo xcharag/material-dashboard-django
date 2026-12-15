@@ -92,6 +92,7 @@
                     data-date="{{ c.date|date:'Y-m-d' }}"
                     data-time="{{ c.time|date:'H:i' }}"
                     data-duration="{{ c.duration }}"
+                    data-end-time="{{ c.end_time|time:'H:i' }}"
                     data-notes="{{ c.notes|default:'' }}">
               <i class="material-symbols-rounded" style="font-size:.85rem">edit</i>
             </button>

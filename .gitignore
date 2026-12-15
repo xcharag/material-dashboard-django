@@ -21,3 +21,7 @@ db.sqlite3
 .env
 node_modules
 .env
+# Responsive test suite output
+/tests/responsive/.tmp/
+/tests/responsive/results/
+/tests/responsive/report/

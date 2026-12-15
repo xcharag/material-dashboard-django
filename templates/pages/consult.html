@@ -217,28 +217,20 @@
             {% endfor %}
           </select>
         </div>
-        <div class="col-md-6">
-          <label class="field-label">Fecha <span class="req">*</span></label>
+        <div class="col-12">
+          <label class="field-label" for="citaDate">Fecha <span class="req">*</span></label>
           <input type="date" name="date" id="citaDate" class="form-control" required min="{{ today|date:'Y-m-d' }}">
         </div>
-        <div class="col-md-6">
-          <label class="field-label">Duración</label>
-          <select name="duration" id="citaDuration" class="form-select">
-            <option value="30">30 min</option>
-            <option value="60" selected>1 hora</option>
-            <option value="90">1h 30min</option>
-            <option value="120">2 horas</option>
-            <option value="150">2h 30min</option>
-            <option value="180">3 horas</option>
-            <option value="210">3h 30min</option>
-            <option value="240">4 horas</option>
-          </select>
+        <div class="col-6">
+          <label class="field-label" for="time">Hora de inicio <span class="req">*</span></label>
+          <select name="time" id="time" class="form-select" required></select>
+        </div>
+        <div class="col-6">
+          <label class="field-label" for="citaEnd">Hora de fin <span class="req">*</span></label>
+          <select name="end_time" id="citaEnd" class="form-select" required></select>
         </div>
         <div class="col-12">
-          <label class="field-label">Hora <span class="req">*</span></label>
-          <select name="time" id="time" class="form-select" required>
-            <option value="">Seleccione fecha para ver horarios</option>
-          </select>
+          <div class="appt-summary" id="citaSummary" aria-live="polite" hidden></div>
         </div>
       </div>
 
@@ -333,28 +325,20 @@
             {% endfor %}
           </select>
         </div>
-        <div class="col-md-6">
-          <label class="field-label">Fecha <span class="req">*</span></label>
+        <div class="col-12">
+          <label class="field-label" for="editDate">Fecha <span class="req">*</span></label>
           <input type="date" name="date" id="editDate" class="form-control" required min="{{ today|date:'Y-m-d' }}">
         </div>
-        <div class="col-md-6">
-          <label class="field-label">Duración</label>
-          <select name="duration" id="editDuration" class="form-select">
-            <option value="30">30 min</option>
-            <option value="60">1 hora</option>
-            <option value="90">1h 30min</option>
-            <option value="120">2 horas</option>
-            <option value="150">2h 30min</option>
-            <option value="180">3 horas</option>
-            <option value="210">3h 30min</option>
-            <option value="240">4 horas</option>
-          </select>
+        <div class="col-6">
+          <label class="field-label" for="editTime">Hora de inicio <span class="req">*</span></label>
+          <select name="time" id="editTime" class="form-select" required></select>
+        </div>
+        <div class="col-6">
+          <label class="field-label" for="editEnd">Hora de fin <span class="req">*</span></label>
+          <select name="end_time" id="editEnd" class="form-select" required></select>
         </div>
         <div class="col-12">
-          <label class="field-label">Hora <span class="req">*</span></label>
-          <select name="time" id="editTime" class="form-select" required>
-            <option value="">Cargando horarios...</option>
-          </select>
+          <div class="appt-summary" id="editSummary" aria-live="polite" hidden></div>
         </div>
       </div>
 
@@ -378,6 +362,7 @@
 
 {% block extra_js %}
 <script src="{% static 'js/custom-combo.js' %}"></script>
+<script src="{% static 'js/appointment-time.js' %}"></script>
 <script>
 (function () {
   function get(url) { return fetch(url, { credentials: 'same-origin' }).then(r => r.json()); }
@@ -386,44 +371,6 @@
     const value = `; ${document.cookie}`;
     const parts = value.split(`; ${name}=`);
     if (parts.length === 2) return parts.pop().split(';').shift();
-  }
-
-  function refreshSlots() {
-    var sel = document.getElementById('time');
-    var date = document.getElementById('citaDate').value;
-    var duration = document.getElementById('citaDuration').value || '60';
-    var profHidden = document.getElementById('profHidden');
-    var params = new URLSearchParams();
-
-    if (profHidden !== null && !profHidden.value) {
-      sel.innerHTML = '<option value="">Seleccione un profesional primero</option>';
-      return;
-    }
-    if (!date) {
-      sel.innerHTML = '<option value="">Seleccione una fecha</option>';
-      return;
-    }
-    params.set('date', date);
-    params.set('duration', duration);
-    if (profHidden && profHidden.value) params.set('professional_id', profHidden.value);
-
-    get('{% url "available_slots_api" %}?' + params.toString()).then(function (data) {
-      sel.innerHTML = '';
-      if (data.slots && data.slots.length) {
-        var def = document.createElement('option');
-        def.value = ''; def.textContent = 'Seleccionar hora';
-        sel.appendChild(def);
-        data.slots.forEach(function (s) {
-          var opt = document.createElement('option');
-          opt.value = s; opt.textContent = s;
-          sel.appendChild(opt);
-        });
-      } else {
-        sel.innerHTML = '<option value="">No hay horarios disponibles</option>';
-      }
-    }).catch(function () {
-      sel.innerHTML = '<option value="">Error al cargar horarios</option>';
-    });
   }
 
   function refreshTable() {
@@ -454,14 +401,19 @@
       hidden: 'profHidden', search: 'profSearchNew',
       options: 'profOptionsNew', noResults: 'profNoResultsNew'
     });
-    var profHidden = document.getElementById('profHidden');
-    if (profHidden) profHidden.addEventListener('change', refreshSlots);
     {% endif %}
 
-    var dateInput = document.getElementById('citaDate');
-    var durSel = document.getElementById('citaDuration');
-    if (dateInput) dateInput.addEventListener('change', refreshSlots);
-    if (durSel) durSel.addEventListener('change', refreshSlots);
+    var profHidden = document.getElementById('profHidden');
+    var newPicker = initAppointmentTime({
+      slotsUrl: '{% url "available_slots_api" %}',
+      date: document.getElementById('citaDate'),
+      start: document.getElementById('time'),
+      end: document.getElementById('citaEnd'),
+      summary: document.getElementById('citaSummary'),
+      professionalId: function () { return profHidden ? profHidden.value : ''; },
+      requireProfessional: {% if is_admin %}true{% else %}false{% endif %},
+    });
+    if (profHidden) profHidden.addEventListener('change', function () { newPicker.refresh(); });
 
     var filterForm = document.getElementById('consultFilterForm');
     if (filterForm) {
@@ -493,7 +445,7 @@
               document.getElementById('profDisplayNew').innerHTML = '<span class="placeholder-text">Seleccionar profesional</span>';
               document.getElementById('profHidden').value = '';
               {% endif %}
-              document.getElementById('time').innerHTML = '<option value="">Seleccione fecha para ver horarios</option>';
+              newPicker.reset();
             } else {
               showToast((res && res.message) || 'No se pudo programar la cita', 'danger');
             }
@@ -515,67 +467,25 @@
       options: 'profOptionsEdit', noResults: 'profNoResultsEdit'
     });
     var profHiddenEdit = document.getElementById('profHiddenEdit');
-    if (profHiddenEdit) profHiddenEdit.addEventListener('change', refreshEditSlots);
+    if (profHiddenEdit) profHiddenEdit.addEventListener('change', function () {
+      editPicker.refresh(editStart.value, editEnd.value);
+    });
     {% endif %}
 
-    var editDateInput  = document.getElementById('editDate');
-    var editDurInput   = document.getElementById('editDuration');
-    var editTimeSelect = document.getElementById('editTime');
-    if (editDateInput)  editDateInput.addEventListener('change', refreshEditSlots);
-    if (editDurInput)   editDurInput.addEventListener('change', refreshEditSlots);
-
-    function refreshEditSlots(targetTime) {
-      if (!editTimeSelect) return;
-      var date = editDateInput ? editDateInput.value : '';
-      var duration = editDurInput ? editDurInput.value : '60';
-      {% if is_admin %}
-      var profId = profHiddenEdit ? profHiddenEdit.value : '';
-      {% else %}
-      var profId = '';
-      {% endif %}
-      var params = new URLSearchParams();
-      if (!date) {
-        editTimeSelect.innerHTML = '<option value="">Seleccione una fecha</option>';
-        return;
-      }
-      params.set('date', date);
-      params.set('duration', duration);
-      if (profId) params.set('professional_id', profId);
-      get('{% url "available_slots_api" %}?' + params.toString()).then(function (data) {
-        editTimeSelect.innerHTML = '';
-        var desired = typeof targetTime === 'string' ? targetTime : editTimeSelect.dataset.desired || '';
-        if (data.slots && data.slots.length) {
-          var def = document.createElement('option');
-          def.value = ''; def.textContent = 'Seleccionar hora';
-          editTimeSelect.appendChild(def);
-          data.slots.forEach(function (s) {
-            var opt = document.createElement('option');
-            opt.value = s; opt.textContent = s;
-            editTimeSelect.appendChild(opt);
-          });
-          // also add desired if not in list (consultation exists at that time)
-          var found = data.slots.indexOf(desired) !== -1;
-          if (!found && desired) {
-            var opt2 = document.createElement('option');
-            opt2.value = desired; opt2.textContent = desired + ' (actual)';
-            editTimeSelect.appendChild(opt2);
-          }
-          if (desired) editTimeSelect.value = desired;
-        } else {
-          // No available slots but we still need to show the current time
-          if (desired) {
-            var only = document.createElement('option');
-            only.value = desired; only.textContent = desired + ' (actual)';
-            editTimeSelect.appendChild(only);
-            editTimeSelect.value = desired;
-          } else {
-            editTimeSelect.innerHTML = '<option value="">No hay horarios disponibles</option>';
-          }
-        }
-      }).catch(function () {
-        editTimeSelect.innerHTML = '<option value="">Error al cargar horarios</option>';
-      });
-    }
+    var editDateInput = document.getElementById('editDate');
+    var editStart = document.getElementById('editTime');
+    var editEnd = document.getElementById('editEnd');
+    var editPicker = initAppointmentTime({
+      slotsUrl: '{% url "available_slots_api" %}',
+      date: editDateInput,
+      start: editStart,
+      end: editEnd,
+      summary: document.getElementById('editSummary'),
+      professionalId: function () {
+        {% if is_admin %}return profHiddenEdit ? profHiddenEdit.value : '';{% else %}return '';{% endif %}
+      },
+      excludeId: function () { return document.getElementById('editConsultId').value; },
+    });
 
     document.addEventListener('click', function (e) {
       var btn = e.target.closest('.edit-cita-btn');
@@ -608,19 +518,9 @@
       var consulSel = document.getElementById('editConsultorio');
       if (consulSel) consulSel.value = btn.dataset.consultorioId;
 
-      // Date
-      if (editDateInput) editDateInput.value = btn.dataset.date;
-
-      // Duration
-      if (editDurInput) editDurInput.value = btn.dataset.duration;
-
-      // Time — store desired and trigger slot refresh
-      var desiredTime = btn.dataset.time;
-      if (editTimeSelect) {
-        editTimeSelect.innerHTML = '<option value="">Cargando horarios...</option>';
-        editTimeSelect.dataset.desired = desiredTime;
-      }
-      refreshEditSlots(desiredTime);
+      // Date, then load the day's free time and preselect the current start/end
+      editDateInput.value = btn.dataset.date;
+      editPicker.refresh(btn.dataset.time, btn.dataset.endTime);
 
       // Notes
       var notesEl = document.getElementById('editNotes');

@@ -1,24 +1,16 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
-
+<html lang="es">
 <head>
-    {% include "includes/head.html" %}
-    {% block extrastyle %}{% endblock extrastyle %}
+  {% include "includes/head.html" %}
+  <title>{% block title %}Acceso{% endblock title %} · CeRe</title>
+  {% block extrastyle %}{% endblock extrastyle %}
 </head>
-
-<body class="{% block body %}{% endblock body %}">
-  <div class="container position-sticky z-index-sticky top-0">
-    <div class="row">
-      <div class="col-12">
-        {% include "layouts/floatingbox-signin.html" %}
-      </div>
-    </div>
-  </div>
+<body class="auth-page {% block body %}{% endblock body %}">
   {% block content %}{% endblock content %}
 
   {% include "includes/scripts.html" %}
+  <script src="{% static 'js/app.js' %}"></script>
   {% block extra_js %}{% endblock extra_js %}
 </body>
-
 </html>

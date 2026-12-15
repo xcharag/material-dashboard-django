@@ -5,6 +5,7 @@ from . import views
 urlpatterns = [
     path('', views.index, name='index'),
     path('accounts/login/', views.CustomLoginView.as_view(), name='login'),
+    path('accounts/logout/', auth_views.LogoutView.as_view(next_page='login'), name='logout'),
     path('accounts/username-recovery/', views.username_recovery, name='username_recovery'),
     path('accounts/password-reset/', auth_views.PasswordResetView.as_view(
         template_name='pages/password_reset.html',
@@ -28,6 +29,7 @@ urlpatterns = [
     path('professionals/<int:professional_id>/edit/', views.edit_professional, name='edit_professional'),
     path('professionals/<int:professional_id>/delete/', views.delete_professional, name='delete_professional'),
     path('parameters/', views.parameters, name='parameters'),
+    path('parameters/pricing/', views.update_pricing, name='update_pricing'),
     path('parameters/specialties/create/', views.create_specialty, name='create_specialty'),
     path('parameters/specialties/<int:specialty_id>/edit/', views.edit_specialty, name='edit_specialty'),
     path('parameters/specialties/<int:specialty_id>/delete/', views.delete_specialty, name='delete_specialty'),

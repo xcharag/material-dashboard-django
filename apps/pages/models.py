@@ -1,16 +1,32 @@
+from decimal import Decimal
+
 from django.contrib.auth.models import User
 from django.db import models
 
-# Create your models here.
 
-class Product(models.Model):
-    id    = models.AutoField(primary_key=True)
-    name  = models.CharField(max_length = 100) 
-    info  = models.CharField(max_length = 100, default = '')
-    price = models.IntegerField(blank=True, null=True)
+class ClinicSettings(models.Model):
+    """Clinic-wide configuration. A single row (pk=1), created on first use."""
+    price_per_30min = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal('250.00'),
+        help_text='Default price for every 30 minutes of consultation.')
+    currency = models.CharField(max_length=3, default='BOB')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Configuración de la clínica'
+        verbose_name_plural = 'Configuración de la clínica'
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
 
     def __str__(self):
-        return self.name
+        return f'{self.price_per_30min} {self.currency} / 30 min'
 
 class Specialty(models.Model):
     name = models.CharField(max_length=150, unique=True)
@@ -81,6 +97,8 @@ class Professional(models.Model):
     specializations = models.TextField(blank=True, null=True)
     years_experience = models.IntegerField(blank=True, null=True)
     languages_spoken = models.CharField(max_length=255, blank=True, null=True)
+    # Empty = use the clinic default from ClinicSettings
+    price_per_30min = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
 
     def __str__(self):
         return f"{self.first_name} {self.last_name} ({self.get_role_display()})"
@@ -107,6 +125,23 @@ class Consultation(models.Model):
     ]
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
 
+    # Values as loaded from the DB, so the finance signal can tell whether the
+    # length or the professional changed (and the charge must be recalculated).
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        instance._loaded_pricing = (instance.__dict__.get('duration'), instance.__dict__.get('professional_id'))
+        return instance
+
+    def pricing_changed(self):
+        loaded = getattr(self, '_loaded_pricing', None)
+        return loaded is not None and loaded != (self.duration, self.professional_id)
+
+    @property
+    def end_time(self):
+        from datetime import datetime, timedelta
+        return (datetime.combine(self.date, self.time) + timedelta(minutes=self.duration or 0)).time()
+
     def __str__(self):
         return f"{self.patient} - {self.date} {self.time}"
 
@@ -124,7 +159,7 @@ class Consultorio(models.Model):
         return self.name
 
 
-# --- New models for session notes and attachments ---
+# --- Session notes and attachments ---
 def consultation_upload_path(instance, filename):
     # Files stored under consultations/<consultation_id>/<type>/<filename>
     folder = instance.file_type if hasattr(instance, 'file_type') and instance.file_type else 'otros'
@@ -176,7 +211,7 @@ class ConsultationAttachment(models.Model):
         super().save(*args, **kwargs)
 
 
-# --- New models for professional contacts and availability ---
+# --- Professional contacts and availability ---
 class ProfessionalContact(models.Model):
     class ContactType(models.TextChoices):
         WEBSITE = 'website', 'Website'

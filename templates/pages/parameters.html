@@ -23,6 +23,69 @@
     </div>
   </div>
 
+  <!-- Tarifas -->
+  <div class="card param-card shadow-sm mb-4" id="tarifas">
+    <div class="card-header pb-0">
+      <div class="d-flex align-items-center gap-2">
+        <div class="icon icon-sm icon-shape bg-gradient-dark shadow-dark text-center border-radius-md d-flex align-items-center justify-content-center" style="width:36px;height:36px;">
+          <i class="material-symbols-rounded text-white" style="font-size:1rem">payments</i>
+        </div>
+        <div>
+          <h6 class="mb-0">Tarifa de consulta</h6>
+          <p class="text-xs text-secondary mb-0">El costo de cada cita se calcula según su duración</p>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="row g-4">
+        <div class="col-12 col-lg-5">
+          <form method="post" action="{% url 'update_pricing' %}">
+            {% csrf_token %}
+            <label class="form-label text-xs text-uppercase text-secondary font-weight-bolder mb-1" for="clinicPrice">Precio por cada 30 minutos</label>
+            <div class="d-flex gap-2 mb-2">
+              <div class="price-field flex-grow-1">
+                <span class="price-field-prefix" aria-hidden="true">{{ currency_symbol }}</span>
+                <input type="text" inputmode="decimal" name="price_per_30min" id="clinicPrice"
+                       value="{{ clinic_settings.price_per_30min|stringformat:'s' }}" required>
+              </div>
+              <button type="submit" class="btn bg-gradient-dark mb-0 flex-shrink-0 text-nowrap">Guardar</button>
+            </div>
+            <p class="text-xs text-secondary mb-0">
+              Costo = precio × minutos ÷ 30. Los cambios se aplican a las citas nuevas y a las citas
+              que cambien de duración mientras no tengan pagos registrados.
+            </p>
+          </form>
+        </div>
+        <div class="col-12 col-lg-7">
+          <p class="text-xs text-uppercase text-secondary font-weight-bolder mb-2">Ejemplos con la tarifa actual</p>
+          <div class="row g-2">
+            {% for label, amount in price_examples %}
+            <div class="col-6 col-md-3">
+              <div class="border rounded-3 p-2 text-center h-100">
+                <div class="text-xs text-secondary">{{ label }}</div>
+                <div class="text-sm font-weight-bold">{{ currency_symbol }} {{ amount }}</div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+          {% if professional_rates %}
+          <p class="text-xs text-uppercase text-secondary font-weight-bolder mt-3 mb-1">Profesionales con tarifa propia</p>
+          <ul class="list-unstyled text-sm mb-0">
+            {% for prof in professional_rates %}
+            <li class="d-flex justify-content-between border-bottom py-1">
+              <a href="{% url 'edit_professional' prof.id %}">{{ prof.first_name }} {{ prof.last_name }}</a>
+              <span class="font-weight-bold">{{ currency_symbol }} {{ prof.price_per_30min }} / 30 min</span>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="text-xs text-secondary mt-3 mb-0">Todos los profesionales usan esta tarifa. Puedes asignar una tarifa propia desde la edición de cada profesional.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ESPECIALIDADES SECTION -->
   <div class="card param-card shadow-sm mb-4">
     <div class="card-header d-flex align-items-center justify-content-between pb-0">

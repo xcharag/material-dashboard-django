@@ -1,0 +1,176 @@
+/* CeRe — global layer on top of Material Dashboard 3 (Bootstrap 5).
+   Tokens first, then shell (sidebar/topbar), then shared components,
+   then mobile-first responsive fixes. */
+
+:root {
+  --app-font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --app-ink: #1f2937;
+  --app-muted: #6b7280;
+  --app-border: #e5e7eb;
+  --app-surface: #ffffff;
+  --app-bg: #f4f6f8;
+  --app-accent: #1a73e8;
+  --app-accent-soft: #e8f0fe;
+  --app-radius: 0.875rem;
+  --app-radius-sm: 0.5rem;
+  --app-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.08);
+  --app-shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.12);
+  --app-tap: 44px;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body {
+  font-family: var(--app-font);
+  color: var(--app-ink);
+  background-color: var(--app-bg) !important;
+}
+h1, h2, h3, h4, h5, h6 { color: var(--app-ink); letter-spacing: -0.01em; }
+img, svg, video, canvas { max-width: 100%; }
+.min-w-0 { min-width: 0; }
+
+/* ---------- Shell: sidebar ---------- */
+.sidenav { box-shadow: var(--app-shadow); }
+.sidenav .brand-mark {
+  width: 32px; height: 32px; border-radius: 9px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--app-ink); color: #fff; font-weight: 700; font-size: 0.95rem;
+}
+.sidenav-heading {
+  padding-left: 1.5rem; margin: 0 0 0.25rem;
+  font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--app-muted);
+}
+#sidenav-main .navbar-nav .nav-link {
+  color: var(--app-ink);
+  min-height: 40px;
+  border-radius: var(--app-radius-sm);
+  font-weight: 500;
+}
+.sidenav .navbar-nav .nav-link .material-symbols-rounded { opacity: 0.7; font-size: 1.25rem; }
+#sidenav-main .navbar-nav .nav-link:hover { background: #f3f4f6; }
+#sidenav-main .navbar-nav .nav-link.active,
+#sidenav-main .navbar-nav .nav-link.active:hover {
+  background: var(--app-ink); color: #fff; box-shadow: var(--app-shadow);
+}
+#sidenav-main .navbar-nav .nav-link.active .material-symbols-rounded,
+#sidenav-main .navbar-nav .nav-link.active .nav-link-text { opacity: 1; color: #fff; }
+.sidenav button.nav-link { border: 0; background: transparent; text-transform: none; font-size: 0.875rem; letter-spacing: 0; box-shadow: none; }
+
+/* Off-canvas drawer below xl */
+.sidenav-backdrop {
+  position: fixed; inset: 0; z-index: 1035;
+  background: rgba(17, 24, 39, 0.45);
+  opacity: 0; visibility: hidden; transition: opacity 0.2s ease, visibility 0.2s;
+}
+@media (max-width: 1199.98px) {
+  .sidenav { z-index: 1040 !important; max-height: calc(100vh - 1rem); }
+  .g-sidenav-pinned .sidenav-backdrop { opacity: 1; visibility: visible; }
+  .g-sidenav-pinned { overflow: hidden; }
+}
+
+/* ---------- Shell: topbar ---------- */
+.app-topbar { min-height: 56px; }
+.app-topbar .breadcrumb { flex-wrap: nowrap; }
+.user-chip {
+  width: 34px; height: 34px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--app-accent-soft); color: var(--app-accent); font-weight: 700;
+}
+.app-topbar .btn-link { min-width: var(--app-tap); min-height: var(--app-tap); justify-content: center; }
+.dropdown-menu { border: 1px solid var(--app-border); box-shadow: var(--app-shadow-lg); border-radius: var(--app-radius-sm); }
+
+/* ---------- Components ---------- */
+.card {
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  box-shadow: var(--app-shadow);
+}
+.card.border-0 { border: 1px solid var(--app-border) !important; }
+.card .card-header { border-top-left-radius: var(--app-radius); border-top-right-radius: var(--app-radius); }
+
+.btn { border-radius: var(--app-radius-sm); text-transform: none; letter-spacing: 0; font-weight: 600; }
+.btn-sm { min-height: 34px; }
+
+.form-control, .form-select { border-radius: var(--app-radius-sm); }
+.form-control:focus, .form-select:focus { box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.15); }
+.input-group.input-group-outline .form-control { border-radius: var(--app-radius-sm) !important; }
+
+.table > :not(caption) > * > * { padding: 0.75rem 1rem; vertical-align: middle; }
+.table thead th {
+  font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--app-muted); border-bottom: 1px solid var(--app-border);
+  white-space: nowrap;
+}
+.table tbody tr:hover { background: #fafbfc; }
+.table-responsive { -webkit-overflow-scrolling: touch; }
+
+.badge { border-radius: 999px; font-weight: 600; letter-spacing: 0.01em; }
+.modal-content { border-radius: var(--app-radius); border: 0; box-shadow: var(--app-shadow-lg); }
+
+:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 2px; }
+
+/* Appointment length + price preview under the start/end pickers */
+.appt-summary {
+  background: var(--app-accent-soft); color: var(--app-ink);
+  border-radius: var(--app-radius-sm); padding: 0.65rem 0.85rem; font-size: 0.875rem;
+}
+.appt-summary .appt-price { color: var(--app-accent); font-size: 1rem; }
+
+/* Bordered money input with a currency prefix (works outside Material's outline groups) */
+.price-field {
+  display: flex; align-items: center; min-height: var(--app-tap); min-width: 0;
+  border: 1px solid #d1d5db; border-radius: var(--app-radius-sm); background: #fff;
+}
+.price-field:focus-within { border-color: var(--app-accent); box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.15); }
+.price-field-prefix { padding: 0 0.25rem 0 0.75rem; color: var(--app-muted); font-weight: 600; }
+.price-field input { flex: 1; min-width: 0; width: 100%; border: 0; outline: 0; background: transparent; padding: 0.5rem 0.75rem 0.5rem 0.25rem; font-size: 1rem; }
+
+/* ---------- Auth pages ---------- */
+.auth-page { min-height: 100vh; background: linear-gradient(160deg, #111827 0%, #1f2937 55%, #0f766e 140%) !important; }
+.auth-card { border: 0; box-shadow: var(--app-shadow-lg); }
+.auth-logo {
+  width: 48px; height: 48px; border-radius: 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #fff; color: var(--app-ink); font-weight: 700; font-size: 1.3rem;
+}
+.auth-field input {
+  display: block; width: 100%; min-height: var(--app-tap);
+  padding: 0.5rem 0.75rem; font-size: 1rem; color: var(--app-ink);
+  background: #fff; border: 1px solid #d1d5db; border-radius: var(--app-radius-sm);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.auth-field input:focus { outline: 0; border-color: var(--app-accent); box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.15); }
+.auth-link { color: var(--app-ink); font-weight: 600; }
+.auth-link:hover { color: var(--app-accent); }
+
+/* ---------- Mobile-first responsive fixes ---------- */
+@media (max-width: 767.98px) {
+  .main-content .container-fluid { padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
+  .app-topbar { margin-left: 0.5rem !important; margin-right: 0.5rem !important; }
+  .card-body { padding: 1rem; }
+  h4, .h4 { font-size: 1.15rem; }
+
+  /* Header rows with a title + several buttons wrap instead of overflowing */
+  .main-content .d-flex.justify-content-between { flex-wrap: wrap; gap: 0.5rem; }
+
+  /* Modals use the full width on phones */
+  .modal-dialog:not(.modal-sm) { margin: 0.5rem; }
+  .modal-lg, .modal-xl { max-width: calc(100% - 1rem); }
+
+  /* Nav tabs scroll horizontally instead of wrapping into several rows */
+  .nav-tabs, .nav-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .nav-tabs::-webkit-scrollbar, .nav-pills::-webkit-scrollbar { display: none; }
+  .nav-tabs .nav-link, .nav-pills .nav-link { white-space: nowrap; }
+
+  /* iOS zooms into inputs below 16px */
+  input.form-control, select.form-select, textarea.form-control, .form-control { font-size: 16px; }
+}
+
+@media (max-width: 575.98px) {
+  /* Two KPI cards per row: stack icon above the text so labels don't wrap word by word */
+  .stat-card .card-body { flex-direction: column; align-items: flex-start !important; gap: 0.5rem !important; }
+  .stat-card .card-body > .material-symbols-rounded:last-child { display: none; }
+
+  .toast-container, #toastContainer { left: 0; right: 0; padding: 0.5rem !important; }
+  #toastContainer .toast { width: 100%; }
+}

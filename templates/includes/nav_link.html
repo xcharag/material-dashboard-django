@@ -1,0 +1,6 @@
+<li class="nav-item">
+  <a class="nav-link {% if seg == segment %}active{% endif %}" href="{% url url_name %}"{% if seg == segment %} aria-current="page"{% endif %}>
+    <i class="material-symbols-rounded" aria-hidden="true">{{ icon }}</i>
+    <span class="nav-link-text ms-1">{{ label }}</span>
+  </a>
+</li>

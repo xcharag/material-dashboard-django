@@ -147,6 +147,14 @@
                       <option value="psychiatrist" {% if professional.role == 'psychiatrist' %}selected{% endif %}>Psiquiatra</option>
                     </select>
                   </div>
+                  <div class="col-md-6">
+                    <label class="form-label text-sm" for="pricePer30">Tarifa por 30 min ({{ clinic_settings.currency }})</label>
+                    <input type="text" inputmode="decimal" name="price_per_30min" id="pricePer30" class="form-control"
+                           value="{{ professional.price_per_30min|default_if_none:''|stringformat:'s' }}"
+                           placeholder="{{ clinic_settings.price_per_30min }} (tarifa de la clínica)"
+                           aria-describedby="pricePer30Help">
+                    <small id="pricePer30Help" class="text-xs text-secondary">Vacío = usa la tarifa de la clínica ({{ clinic_settings.currency }} {{ clinic_settings.price_per_30min }}).</small>
+                  </div>
                   <div class="col-12">
                     <label class="form-label text-sm">Especialidades</label>
                     {% if specialties %}

@@ -1,71 +1,90 @@
-from datetime import datetime, time, timedelta
-from django.utils import timezone
-from apps.pages.models import WeeklyAvailability, AvailabilityException, Consultation
+from datetime import datetime, timedelta
 
-def generate_slots(professional, date_obj, duration_minutes=60, step_minutes=30):
-    """Return list of available start times (as 'HH:MM') for professional on a date.
-    - Uses weekly availability window as the working day
-    - AvailabilityException:
-        * is_closed=True => entire day unavailable
-        * start_time+end_time => block that range only (rest of day remains available)
-    - Excludes overlaps with existing consultations.
+from apps.pages.models import AvailabilityException, Consultation, WeeklyAvailability
+
+# Appointment lengths are chosen as start/end times on this grid.
+SLOT_STEP_MINUTES = 15
+MIN_DURATION_MINUTES = 15
+MAX_DURATION_MINUTES = 8 * 60
+
+
+def _busy_intervals(professional, date_obj, exclude_id=None):
+    """Return (working_window, busy_intervals) for a professional on a date.
+
+    working_window is (start_dt, end_dt) or None when the day is closed.
+    busy_intervals are existing consultations plus blocked exception ranges.
+    - AvailabilityException.is_closed=True closes the whole day.
+    - An exception with start_time+end_time blocks only that range.
     """
-    # Determine weekday availability
-    weekday = date_obj.weekday()  # Monday=0
     try:
-        weekly = professional.weekly_availability.get(weekday=weekday)
+        weekly = professional.weekly_availability.get(weekday=date_obj.weekday())
     except WeeklyAvailability.DoesNotExist:
-        return []
-    if weekly.is_closed:
-        return []
+        return None, []
+    if weekly.is_closed or not weekly.start_time or not weekly.end_time:
+        return None, []
 
-    day_start = weekly.start_time
-    day_end = weekly.end_time
-    if not day_start or not day_end:
-        return []
-
-    # Exception acts as a blocked interval inside the day (unless closed)
-    blocked_intervals = []
+    busy = []
     try:
         exception = professional.availability_exceptions.get(date=date_obj)
         if exception.is_closed:
-            return []
+            return None, []
         if exception.start_time and exception.end_time:
-            ex_start_dt = datetime.combine(date_obj, exception.start_time)
-            ex_end_dt = datetime.combine(date_obj, exception.end_time)
-            if ex_start_dt < ex_end_dt:
-                blocked_intervals.append((ex_start_dt, ex_end_dt))
+            ex_start = datetime.combine(date_obj, exception.start_time)
+            ex_end = datetime.combine(date_obj, exception.end_time)
+            if ex_start < ex_end:
+                busy.append((ex_start, ex_end))
     except AvailabilityException.DoesNotExist:
         pass
 
-    # Existing consultations that day (treat as occupied intervals)
-    day_consults = Consultation.objects.filter(professional=professional, date=date_obj).order_by('time')
-    occupied = []
-    for c in day_consults:
-        c_start_dt = datetime.combine(date_obj, c.time)
-        c_end_dt = c_start_dt + timedelta(minutes=c.duration)
-        occupied.append((c_start_dt, c_end_dt))
+    consultations = (Consultation.objects.filter(professional=professional, date=date_obj)
+                     .exclude(status='cancelled'))
+    if exclude_id:
+        consultations = consultations.exclude(id=exclude_id)
+    for c in consultations:
+        start = datetime.combine(date_obj, c.time)
+        busy.append((start, start + timedelta(minutes=c.duration)))
 
-    # Add blocked intervals from exception to occupied list
-    occupied.extend(blocked_intervals)
+    window = (datetime.combine(date_obj, weekly.start_time), datetime.combine(date_obj, weekly.end_time))
+    return window, busy
 
-    # Generate candidate slots across the working day
-    slots = []
-    cursor = datetime.combine(date_obj, day_start)
-    end_limit = datetime.combine(date_obj, day_end)
+
+def _free_from(window, busy):
+    if window is None:
+        return []
+    ranges = []
+    cursor, day_end = window
+    for b_start, b_end in sorted(busy):
+        if b_end <= cursor:
+            continue
+        if b_start > cursor:
+            ranges.append((cursor, min(b_start, day_end)))
+        cursor = max(cursor, b_end)
+        if cursor >= day_end:
+            break
+    if cursor < day_end:
+        ranges.append((cursor, day_end))
+    return [(s, e) for s, e in ranges if e > s]
+
+
+def free_ranges(professional, date_obj, exclude_id=None):
+    """Free intervals inside the working day, as a sorted list of (start_dt, end_dt)."""
+    return _free_from(*_busy_intervals(professional, date_obj, exclude_id))
+
+
+def generate_slots(professional, date_obj, duration_minutes=60, step_minutes=30, exclude_id=None):
+    """Start times ('HH:MM') where an appointment of duration_minutes fits, on a step grid."""
+    window, busy = _busy_intervals(professional, date_obj, exclude_id)
+    if window is None:
+        return []
     block = timedelta(minutes=duration_minutes)
     step = timedelta(minutes=step_minutes)
-
-    while cursor + block <= end_limit:
-        slot_start = cursor
-        slot_end = cursor + block
-        # Check overlap against all occupied intervals
-        conflict = False
-        for o_start, o_end in occupied:
-            if slot_start < o_end and o_start < slot_end:
-                conflict = True
-                break
-        if not conflict:
-            slots.append(slot_start.strftime('%H:%M'))
-        cursor += step
+    day_start = window[0]
+    slots = []
+    for r_start, r_end in _free_from(window, busy):
+        # Align to the grid measured from the start of the working day
+        offset = (r_start - day_start) % step
+        cursor = r_start if not offset else r_start + (step - offset)
+        while cursor + block <= r_end:
+            slots.append(cursor.strftime('%H:%M'))
+            cursor += step
     return slots

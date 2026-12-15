@@ -278,28 +278,20 @@
             {% endfor %}
           </select>
         </div>
-        <div class="col-md-6">
-          <label class="field-label">Fecha <span class="req">*</span></label>
+        <div class="col-12">
+          <label class="field-label" for="citaDate">Fecha <span class="req">*</span></label>
           <input type="date" name="date" id="citaDate" class="form-control" required min="{{ today|date:'Y-m-d' }}">
         </div>
-        <div class="col-md-6">
-          <label class="field-label">Duración</label>
-          <select name="duration" id="citaDuration" class="form-select">
-            <option value="30">30 min</option>
-            <option value="60" selected>1 hora</option>
-            <option value="90">1h 30min</option>
-            <option value="120">2 horas</option>
-            <option value="150">2h 30min</option>
-            <option value="180">3 horas</option>
-            <option value="210">3h 30min</option>
-            <option value="240">4 horas</option>
-          </select>
+        <div class="col-6">
+          <label class="field-label" for="citaTime">Hora de inicio <span class="req">*</span></label>
+          <select name="time" id="citaTime" class="form-select" required></select>
+        </div>
+        <div class="col-6">
+          <label class="field-label" for="citaEnd">Hora de fin <span class="req">*</span></label>
+          <select name="end_time" id="citaEnd" class="form-select" required></select>
         </div>
         <div class="col-12">
-          <label class="field-label">Hora <span class="req">*</span></label>
-          <select name="time" id="citaTime" class="form-select" required>
-            <option value="">Seleccione una fecha primero</option>
-          </select>
+          <div class="appt-summary" id="citaSummary" aria-live="polite" hidden></div>
         </div>
       </div>
 
@@ -430,6 +422,7 @@
 {% block extra_js %}
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
 <script src="{% static 'js/custom-combo.js' %}"></script>
+<script src="{% static 'js/appointment-time.js' %}"></script>
 <script>
 (function () {
   /* ── helpers ── */
@@ -441,49 +434,7 @@
   function getHTML(url) { return fetch(url, { credentials: 'same-origin' }).then(r => r.text()); }
   function pad(n) { return String(n).padStart(2, '0'); }
 
-  /* ── slot loader ── */
-  function refreshSlots(preSelectTime) {
-    var sel = document.getElementById('citaTime');
-    var date = document.getElementById('citaDate').value;
-    var duration = document.getElementById('citaDuration').value || '60';
-    var profHidden = document.getElementById('profHidden');
-    var params = new URLSearchParams();
-
-    if (profHidden !== null && !profHidden.value) {
-      sel.innerHTML = '<option value="">Seleccione un profesional primero</option>';
-      return;
-    }
-    if (!date) {
-      sel.innerHTML = '<option value="">Seleccione una fecha primero</option>';
-      return;
-    }
-    params.set('date', date);
-    params.set('duration', duration);
-    if (profHidden && profHidden.value) params.set('professional_id', profHidden.value);
-
-    sel.innerHTML = '<option value="">Cargando horarios…</option>';
-    getJSON('{% url "available_slots_api" %}?' + params.toString()).then(function (data) {
-      sel.innerHTML = '';
-      if (data.slots && data.slots.length) {
-        var def = document.createElement('option');
-        def.value = ''; def.textContent = 'Seleccionar hora';
-        sel.appendChild(def);
-        data.slots.forEach(function (s) {
-          var opt = document.createElement('option');
-          opt.value = s; opt.textContent = s;
-          sel.appendChild(opt);
-        });
-        // Pre-select if a time was requested
-        if (preSelectTime && sel.querySelector('option[value="' + preSelectTime + '"]')) {
-          sel.value = preSelectTime;
-        }
-      } else {
-        sel.innerHTML = '<option value="">Sin horarios disponibles</option>';
-      }
-    }).catch(function () {
-      sel.innerHTML = '<option value="">Error al cargar horarios</option>';
-    });
-  }
+  var picker = null;  // start/end time picker for the new-appointment drawer
 
   /* ── reset offcanvas form ── */
   function resetCitaForm() {
@@ -494,21 +445,15 @@
     document.getElementById('profDisplay').innerHTML = '<span class="placeholder-text">Seleccionar profesional</span>';
     document.getElementById('profHidden').value = '';
     {% endif %}
-    document.getElementById('citaTime').innerHTML = '<option value="">Seleccione una fecha primero</option>';
+    if (picker) picker.reset();
   }
 
   /* ── open offcanvas pre-filled from calendar selection ── */
-  function openCitaOffcanvas(dateStr, timeStr) {
-    // dateStr: 'YYYY-MM-DD', timeStr: 'HH:MM' or null
+  function openCitaOffcanvas(dateStr, timeStr, endStr) {
+    // dateStr: 'YYYY-MM-DD'; timeStr/endStr: 'HH:MM' or null (from the calendar selection)
     var oc = bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('addCitaCanvas'));
-    var dateInput = document.getElementById('citaDate');
-    dateInput.value = dateStr || '';
-    if (timeStr) {
-      // Load slots and pre-select the clicked time
-      refreshSlots(timeStr);
-    } else {
-      document.getElementById('citaTime').innerHTML = '<option value="">Seleccionar hora</option>';
-    }
+    document.getElementById('citaDate').value = dateStr || '';
+    picker.refresh(timeStr, endStr);
     oc.show();
   }
 
@@ -530,15 +475,20 @@
       hidden: 'profHidden', search: 'profSearch',
       options: 'profOptions', noResults: 'profNoResults'
     });
-    var profHidden = document.getElementById('profHidden');
-    if (profHidden) profHidden.addEventListener('change', function () { refreshSlots(null); });
     {% endif %}
 
-    /* ── date / duration change → reload slots ── */
-    document.getElementById('citaDate').addEventListener('change', function () { refreshSlots(null); });
-    document.getElementById('citaDuration').addEventListener('change', function () {
-      if (document.getElementById('citaDate').value) refreshSlots(null);
+    /* ── start/end time picker with live price ── */
+    var profHidden = document.getElementById('profHidden');
+    picker = initAppointmentTime({
+      slotsUrl: '{% url "available_slots_api" %}',
+      date: document.getElementById('citaDate'),
+      start: document.getElementById('citaTime'),
+      end: document.getElementById('citaEnd'),
+      summary: document.getElementById('citaSummary'),
+      professionalId: function () { return profHidden ? profHidden.value : ''; },
+      requireProfessional: {% if is_admin %}true{% else %}false{% endif %},
     });
+    if (profHidden) profHidden.addEventListener('change', function () { picker.refresh(); });
 
     /* ── AJAX form submission ── */
     document.getElementById('citaForm').addEventListener('submit', function (ev) {
@@ -581,9 +531,13 @@
       var p = hhmm.split(':'); return +p[0] * 60 + +p[1];
     }
 
+    // A 7-column week does not fit on a phone: start in day view there
+    var isPhone = window.matchMedia('(max-width: 767.98px)').matches;
+
     var calendar = new FullCalendar.Calendar(calEl, {
-      initialView: 'timeGridWeek',
+      initialView: isPhone ? 'timeGridDay' : 'timeGridWeek',
       slotDuration: '00:30:00',
+      snapDuration: '00:15:00',  // appointments start/end on 15-minute steps
       slotMinTime: '{{ slot_min_time }}',
       slotMaxTime: '{{ slot_max_time }}',
       allDaySlot: false,
@@ -593,7 +547,10 @@
       selectable: true,
       editable: true,
       nowIndicator: true,
-      headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,timeGridDay' },
+      headerToolbar: isPhone
+        ? { left: 'prev,next', center: 'title', right: 'today' }
+        : { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,timeGridDay' },
+      footerToolbar: isPhone ? { center: 'dayGridMonth,timeGridWeek,timeGridDay' } : false,
 
       // Shade cells outside the doctor's working hours (no-op for admin: BUSINESS_HOURS===false)
       businessHours: BUSINESS_HOURS,
@@ -627,12 +584,13 @@
       /* ── Click on empty cell → open offcanvas pre-filled ── */
       select: function (info) {
         var dateStr = info.startStr.slice(0, 10); // 'YYYY-MM-DD'
-        var timeStr = null;
-        // In timeGrid views info.start has a meaningful time; in dayGrid it's midnight
-        if (info.start.getHours() !== 0 || info.start.getMinutes() !== 0) {
+        var timeStr = null, endStr = null;
+        // In timeGrid views the selection has real times (start and end); in dayGrid it's whole days
+        if (info.view.type.indexOf('timeGrid') === 0) {
           timeStr = pad(info.start.getHours()) + ':' + pad(info.start.getMinutes());
+          endStr = pad(info.end.getHours()) + ':' + pad(info.end.getMinutes());
         }
-        openCitaOffcanvas(dateStr, timeStr);
+        openCitaOffcanvas(dateStr, timeStr, endStr);
         calendar.unselect(); // remove highlight after opening
       },
 

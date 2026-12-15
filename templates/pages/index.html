@@ -138,7 +138,7 @@
             {% if last_week_count > 0 %}
               {% if this_week_count >= last_week_count %}
                 <span class="delta-badge" style="background:#e8f5e9;color:#2e7d32">
-                  +{{ this_week_count|add:"-"|add:last_week_count }} vs semana ant.
+                  +{{ week_delta }} vs semana ant.
                 </span>
               {% else %}
                 <span class="delta-badge" style="background:#fce4ec;color:#c62828">
@@ -415,8 +415,8 @@
 <script src="{% static 'assets/js/plugins/chartjs.min.js' %}"></script>
 <script>
 (function () {
-  var labels = {{ day_labels_json }};
-  var counts = {{ day_counts_json }};
+  var labels = {{ day_labels_json|safe }};
+  var counts = {{ day_counts_json|safe }};
 
   var ctx = document.getElementById('chartWeek');
   if (!ctx) return;

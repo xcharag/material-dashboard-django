@@ -7,7 +7,7 @@ from django.contrib.auth import update_session_auth_hash
 from django.db import IntegrityError
 from django.db.models import Sum, Count
 from .models import Patient, Professional, Consultation, ConsultationNote, ConsultationAttachment, Consultorio
-from .models import PatientAIThread, PatientAIMessage, Specialty, EEGSession, EEGReading
+from .models import PatientAIThread, PatientAIMessage, Specialty, EEGSession, EEGReading, ClinicSettings
 from django.contrib import messages
 from .forms import CustomLoginForm, UsernameRecoveryForm
 from .forms import ProfessionalProfileForm, ProfessionalContactForm
@@ -21,14 +21,16 @@ import markdown as md
 
 logger = logging.getLogger(__name__)
 from datetime import datetime as dt, date as ddate
-from .utils.availability import generate_slots
+from decimal import Decimal, InvalidOperation
+from .utils.availability import (
+    MAX_DURATION_MINUTES, MIN_DURATION_MINUTES, SLOT_STEP_MINUTES, free_ranges, generate_slots,
+)
+from apps.finance.pricing import clinic_settings, price_for, rate_for
 from datetime import time as dtime
 from django.utils import timezone
 import os
 from openai import OpenAI
 from django.conf import settings
-
-# Create your views here.
 
 @login_required
 def index(request):
@@ -123,6 +125,7 @@ def index(request):
         'patients_total': patients_total,
         'this_week_count': this_week_count,
         'last_week_count': last_week_count,
+        'week_delta': this_week_count - last_week_count,
         'upcoming': upcoming,
         'recent_patients': recent_patients,
         'pending_payments_count': pending_payments_count,
@@ -143,8 +146,8 @@ def username_recovery(request):
             users = User.objects.filter(email=email)
             usernames = [user.username for user in users]
             
-            # For now, we'll display the usernames directly
-            # In a production environment, you'd send this via email
+            # Known limitation: usernames are shown on screen instead of being emailed,
+            # which lets anyone check whether an email has an account.
             context = {
                 'form': form,
                 'usernames': usernames,
@@ -425,6 +428,11 @@ def edit_professional(request, professional_id):
         if ci:
             professional.identification_number = ci
             professional.identification_type   = 'ci'
+        try:
+            professional.price_per_30min = _parse_price(request.POST.get('price_per_30min'))
+        except ValueError as exc:
+            messages.error(request, f'Tarifa: {exc}')
+            return redirect('edit_professional', professional_id=professional.id)
         professional.save()
         specialty_ids = request.POST.getlist('specialties')
         professional.specialties.set(Specialty.objects.filter(id__in=specialty_ids))
@@ -441,6 +449,7 @@ def edit_professional(request, professional_id):
 
     return render(request, 'pages/edit_professional.html', {
         'professional': professional,
+        'clinic_settings': ClinicSettings.load(),
         'segment': 'profesional',
         'breadcrumb_child': f"{professional.first_name} {professional.last_name}",
         'specialties': Specialty.objects.filter(is_active=True).order_by('name'),
@@ -477,10 +486,53 @@ def delete_professional(request, professional_id):
 @user_passes_test(is_admin)
 def parameters(request):
     specialties = Specialty.objects.all().order_by('name')
+    settings_obj = ClinicSettings.load()
+    rate = settings_obj.price_per_30min
     return render(request, 'pages/parameters.html', {
         'segment': 'parameters',
         'specialties': specialties,
+        'clinic_settings': settings_obj,
+        'currency_symbol': 'Bs' if settings_obj.currency == 'BOB' else settings_obj.currency,
+        'price_examples': [(label, price_for(minutes, rate)) for label, minutes in
+                           (('30 min', 30), ('45 min', 45), ('1 hora', 60), ('1 h 30 min', 90))],
+        'professional_rates': Professional.objects.exclude(role='secretary')
+                              .filter(price_per_30min__isnull=False).order_by('first_name'),
     })
+
+
+def _parse_price(raw):
+    """'250', '250.5' or '250,50' -> Decimal; None for empty; raises ValueError if invalid."""
+    raw = (raw or '').strip().replace(',', '.')
+    if not raw:
+        return None
+    try:
+        value = Decimal(raw).quantize(Decimal('0.01'))
+    except InvalidOperation:
+        raise ValueError('Ingresa un monto válido.')
+    if value < 0 or value > Decimal('99999999.99'):
+        raise ValueError('El monto debe ser mayor o igual a 0.')
+    return value
+
+
+@login_required
+@user_passes_test(is_admin)
+def update_pricing(request):
+    if request.method != 'POST':
+        return redirect('parameters')
+    try:
+        price = _parse_price(request.POST.get('price_per_30min'))
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return redirect('parameters')
+    if price is None:
+        messages.error(request, 'El precio por 30 minutos es obligatorio.')
+        return redirect('parameters')
+    settings_obj = ClinicSettings.load()
+    settings_obj.price_per_30min = price
+    settings_obj.save()
+    messages.success(request, f'Tarifa actualizada: {settings_obj.currency} {price} por 30 minutos. '
+                              'Se aplica a las citas nuevas.')
+    return redirect('parameters')
 
 
 @login_required
@@ -663,9 +715,14 @@ def consult(request):
         consultory_id = request.POST.get('consultory')
         date = request.POST.get('date')
         time = request.POST.get('time')
-        duration = request.POST.get('duration')
-        # charge handled in Finance module; defaulted in model
         notes = request.POST.get('notes')
+        duration, duration_error = _appointment_minutes(
+            time, request.POST.get('end_time'), request.POST.get('duration'))
+        if duration_error:
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'ok': False, 'message': duration_error}, status=400)
+            messages.error(request, duration_error)
+            return redirect('consult')
 
         # If admin, they can specify the professional
         if is_admin and request.POST.get('professional'):
@@ -692,11 +749,11 @@ def consult(request):
                 messages.error(request, 'Consultorio no válido.')
                 return redirect('consult')
 
-        # Validation: prevent double booking same consultorio/date/time
-        if consultorio_obj and Consultation.objects.filter(date=date_obj, time=time, consultorio_fk=consultorio_obj).exists():
+        conflict = _schedule_conflict(date_obj, _parse_hhmm(time), duration, professional, consultorio_obj)
+        if conflict:
             if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-                return JsonResponse({'ok': False, 'message': 'Ya existe una consulta en ese consultorio para la misma fecha y hora.'}, status=400)
-            messages.error(request, 'Ya existe una consulta en ese consultorio para la misma fecha y hora.')
+                return JsonResponse({'ok': False, 'message': conflict}, status=400)
+            messages.error(request, conflict)
             return redirect('consult')
 
         patient = Patient.objects.get(id=patient_id)
@@ -765,7 +822,6 @@ def consult(request):
     })
 
 
-# Add this temporary view for the "start session" button
 @login_required
 def start_session(request, consultation_id):
     if _is_secretary(request.user):
@@ -1039,9 +1095,16 @@ def profile(request):
 
 @login_required
 def available_slots_api(request):
-    # Params: date (YYYY-MM-DD), duration (int minutes), professional_id(optional for admin)
+    # Params: date (YYYY-MM-DD), duration and step (minutes), professional_id (admin),
+    # exclude (consultation id being edited, so its own time counts as free)
     date_str = request.GET.get('date')
-    duration = int(request.GET.get('duration', '60'))
+    try:
+        duration = int(request.GET.get('duration', '60'))
+        step = int(request.GET.get('step', '30'))
+    except ValueError:
+        return JsonResponse({'error': 'Invalid duration/step'}, status=400)
+    exclude_id = request.GET.get('exclude')
+    exclude_id = int(exclude_id) if exclude_id and exclude_id.isdigit() else None
     prof_id = request.GET.get('professional_id')
     if not date_str:
         return JsonResponse({'error': 'Missing date'}, status=400)
@@ -1062,9 +1125,19 @@ def available_slots_api(request):
         except Professional.DoesNotExist:
             return JsonResponse({'error': 'Professional not found'}, status=404)
 
-    # Always step in 30 minute increments regardless of duration
-    slots = generate_slots(professional, date_obj, duration_minutes=duration, step_minutes=30)
-    return JsonResponse({'slots': slots})
+    slots = generate_slots(professional, date_obj, duration_minutes=duration, step_minutes=step,
+                           exclude_id=exclude_id)
+    settings_obj = clinic_settings()
+    return JsonResponse({
+        'slots': slots,
+        'free_ranges': [[s.strftime('%H:%M'), e.strftime('%H:%M')]
+                        for s, e in free_ranges(professional, date_obj, exclude_id)],
+        'rate': str(rate_for(professional, settings_obj)),
+        'currency': settings_obj.currency,
+        'step': SLOT_STEP_MINUTES,
+        'min_duration': MIN_DURATION_MINUTES,
+        'max_duration': MAX_DURATION_MINUTES,
+    })
 
 
 def staff_required(view_func):
@@ -1583,7 +1656,6 @@ def consultation_edit_api(request, consultation_id):
 
     date_str = request.POST.get('date', '').strip()
     time_str = request.POST.get('time', '').strip()
-    duration_str = request.POST.get('duration', '').strip()
     consultorio_id = request.POST.get('consultorio', '').strip()
     notes = request.POST.get('notes', '')
     professional_id = request.POST.get('professional', '').strip()
@@ -1599,30 +1671,33 @@ def consultation_edit_api(request, consultation_id):
     if date_obj < ddate.today():
         return JsonResponse({'ok': False, 'message': 'La fecha no puede ser anterior a hoy'}, status=400)
 
+    duration, duration_error = _appointment_minutes(
+        time_str, request.POST.get('end_time'), request.POST.get('duration') or str(cons.duration))
+    if duration_error:
+        return JsonResponse({'ok': False, 'message': duration_error}, status=400)
+
     consultorio_obj = None
     if consultorio_id:
         consultorio_obj = Consultorio.objects.filter(id=consultorio_id).first()
 
-    # Double-booking check excluding self
-    if consultorio_obj and Consultation.objects.filter(
-        date=date_obj, time=time_str, consultorio_fk=consultorio_obj
-    ).exclude(id=cons.id).exists():
-        return JsonResponse({'ok': False, 'message': 'Ya existe una consulta en ese consultorio para la misma fecha y hora'}, status=409)
+    target_professional = cons.professional
+    if (request.user.is_staff or is_sec) and professional_id:
+        target_professional = (Professional.objects.exclude(role='secretary')
+                               .filter(id=professional_id).first() or cons.professional)
+
+    conflict = _schedule_conflict(date_obj, _parse_hhmm(time_str), duration, target_professional,
+                                  consultorio_obj or cons.consultorio_fk, exclude_id=cons.id)
+    if conflict:
+        return JsonResponse({'ok': False, 'message': conflict}, status=409)
 
     cons.date = date_obj
-    cons.time = time_str
-    if duration_str and duration_str.isdigit():
-        cons.duration = int(duration_str)
+    cons.time = _parse_hhmm(time_str)
+    cons.duration = duration
+    cons.professional = target_professional
     if consultorio_obj:
         cons.consultorio_fk = consultorio_obj
         cons.consultory = consultorio_obj.name
     cons.notes = notes
-
-    if (request.user.is_staff or is_sec) and professional_id:
-        prof_obj = Professional.objects.exclude(role='secretary').filter(id=professional_id).first()
-        if prof_obj:
-            cons.professional = prof_obj
-
     cons.save()
     return JsonResponse({
         'ok': True,
@@ -1631,6 +1706,65 @@ def consultation_edit_api(request, consultation_id):
         'time': cons.time.strftime('%H:%M'),
         'duration': cons.duration,
     })
+
+
+def _parse_hhmm(value):
+    try:
+        hh, mm = [int(x) for x in str(value).strip().split(':')[:2]]
+        return dtime(hh, mm)
+    except (TypeError, ValueError):
+        return None
+
+
+def _appointment_minutes(start_str, end_str, duration_str=None):
+    """Length of an appointment from its start/end times ('HH:MM').
+
+    Falls back to an explicit duration in minutes (calendar drag, old clients).
+    Returns (minutes, error_message).
+    """
+    start = _parse_hhmm(start_str)
+    if start is None:
+        return None, 'Selecciona una hora de inicio válida.'
+    if end_str:
+        end = _parse_hhmm(end_str)
+        if end is None:
+            return None, 'Selecciona una hora de fin válida.'
+        minutes = (end.hour * 60 + end.minute) - (start.hour * 60 + start.minute)
+    elif duration_str and str(duration_str).isdigit():
+        minutes = int(duration_str)
+    else:
+        return None, 'Selecciona la hora de fin de la cita.'
+    if minutes <= 0:
+        return None, 'La hora de fin debe ser posterior a la hora de inicio.'
+    if minutes % SLOT_STEP_MINUTES:
+        return None, f'La duración debe ser múltiplo de {SLOT_STEP_MINUTES} minutos.'
+    if not MIN_DURATION_MINUTES <= minutes <= MAX_DURATION_MINUTES:
+        return None, (f'La duración debe estar entre {MIN_DURATION_MINUTES} minutos '
+                      f'y {MAX_DURATION_MINUTES // 60} horas.')
+    return minutes, None
+
+
+def _schedule_conflict(date_obj, start, minutes, professional, consultorio, exclude_id=None):
+    """Error message if the slot overlaps another active appointment of the same
+    professional or in the same consulting room; None when the slot is free."""
+    if start is None:
+        return 'Selecciona una hora de inicio válida.'
+    new_start = dt.combine(date_obj, start)
+    new_end = new_start + timedelta(minutes=minutes)
+    others = (Consultation.objects.filter(date=date_obj).exclude(status='cancelled')
+              .select_related('consultorio_fk'))
+    if exclude_id:
+        others = others.exclude(id=exclude_id)
+    for other in others:
+        o_start = dt.combine(other.date, other.time)
+        o_end = o_start + timedelta(minutes=other.duration or 0)
+        if not (new_start < o_end and o_start < new_end):
+            continue
+        if professional and other.professional_id == professional.id:
+            return 'El profesional ya tiene una cita que se superpone con ese horario.'
+        if consultorio and (other.consultorio_fk_id == consultorio.id or other.consultory == consultorio.name):
+            return 'El consultorio ya está ocupado en ese horario.'
+    return None
 
 
 def _get_professional(user):

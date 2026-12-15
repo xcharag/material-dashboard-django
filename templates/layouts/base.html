@@ -1,21 +1,14 @@
-{% load i18n static admin_material %}
-{% get_current_language as LANGUAGE_CODE %}
-{% get_current_language_bidi as LANGUAGE_BIDI %}
-{% get_direction as direction %}
-{% get_admin_setting as admin_setting %}
+{% load static %}
 <!DOCTYPE html>
 <html lang="es">
-
 <head>
-    {% include "includes/head.html" %}
-    <link rel="stylesheet" href="{% static 'css/page-loader.css' %}">
-    {% block extrastyle %}{% endblock extrastyle %}
-    {% block extrahead %}{% endblock extrahead %}
+  {% include "includes/head.html" %}
+  <title>{% block title %}Panel{% endblock title %} · CeRe</title>
+  <link rel="stylesheet" href="{% static 'css/page-loader.css' %}">
+  {% block extrastyle %}{% endblock extrastyle %}
+  {% block extrahead %}{% endblock extrahead %}
 </head>
-
 <body class="g-sidenav-show bg-gray-100">
-
-  <!-- Top navigation progress bar -->
   <div id="topProgressBar"></div>
 
   {% block sidebar %}
@@ -29,21 +22,14 @@
 
     {% block content %}{% endblock content %}
   </main>
+  {# Must stay after <main>: the theme offsets content with ".sidenav + .main-content". #}
+  <div class="sidenav-backdrop" id="sidenavBackdrop" aria-hidden="true"></div>
 
-  {% block configurator %}
-    {% include "includes/configurator.html" %}
-  {% endblock configurator %}
-
-  <!-- Toast notifications (top-right corner) -->
   {% include "includes/toasts.html" %}
-
   {% include "includes/scripts.html" %}
-
+  <script src="{% static 'js/app.js' %}"></script>
   <script src="{% static 'js/page-loader.js' %}"></script>
   <script src="{% static 'js/toasts.js' %}"></script>
-
   {% block extra_js %}{% endblock extra_js %}
-
 </body>
-
 </html>

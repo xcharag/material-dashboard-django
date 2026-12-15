@@ -1,0 +1,27 @@
+{% extends "layouts/base_auth_layout.html" %}
+{# Centered card used by login, password reset and username recovery. #}
+
+{% block content %}
+<main class="min-vh-100 d-flex flex-column">
+  <div class="container my-auto py-5">
+    <div class="row justify-content-center">
+      <div class="col-12 col-sm-10 col-md-7 col-lg-5 col-xl-4">
+        <div class="text-center text-white mb-4">
+          <span class="auth-logo mb-3" aria-hidden="true">C</span>
+          <p class="h4 text-white mb-1">Sistema CeRe</p>
+          <p class="text-sm text-white opacity-8 mb-0">Gestión clínica, sesiones y análisis</p>
+        </div>
+        <div class="card auth-card">
+          <div class="card-body p-4">
+            <h1 class="h5 mb-2">{% block heading %}{% endblock heading %}</h1>
+            {% block card_content %}{% endblock card_content %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer class="text-center text-sm text-white opacity-8 pb-3 px-3">
+    &copy; Sistema CeRe · desarrollado por <a href="https://github.com/xcharag" class="text-white font-weight-bold">xcharag</a>
+  </footer>
+</main>
+{% endblock content %}
